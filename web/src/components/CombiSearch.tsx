@@ -304,7 +304,7 @@ export default function CombiSearch() {
         onMouseEnter={() => setActive(flatIndex)}
         onClick={() => expand(kind)}
       >
-        他 {(total - shown).toLocaleString('ja-JP')} 件 — すべて見る
+        すべて見る(他 {(total - shown).toLocaleString('ja-JP')} 件)
       </div>
     )
   }

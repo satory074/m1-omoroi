@@ -116,8 +116,8 @@ export default function CareerRecords({ ps }: { ps: PeopleStats }) {
     <>
       <h3 className="section-title">最年少・最年長の記録</h3>
       <p className="section-note">
-        公式コンビ情報の生年月日(自己申告)から算出。決勝開催日時点の満年齢。同一人物は極値1件に集約、上位10+同点。
-        {ps.ageExcluded > 0 && ` 明らかに不自然な年齢の${ps.ageExcluded}名は除外。`}
+        公式コンビ情報の生年月日(自己申告)から算出した、決勝開催日時点の満年齢。同じ人は最も若い(最年長の表では最も年上の)1件だけにまとめ、上位10件(同点は全件)を表示。
+        {ps.ageExcluded > 0 && `明らかに不自然な年齢の${ps.ageExcluded}名は除外。`}
         生年月日が未登録のメンバー(2001〜2010の多く)は対象外。
       </p>
       <div className="rank-grid">
@@ -135,7 +135,7 @@ export default function CareerRecords({ ps }: { ps: PeopleStats }) {
 
       <h3 className="section-title">コンビ内の年齢差</h3>
       <p className="section-note">
-        メンバー間の歳の差(年下が生まれた時点での年上の満年齢)。自己申告ノイズを避けるため準々決勝以上に到達した組のみ。
+        メンバー間の歳の差(年下が生まれた時点での年上の満年齢)。自己申告の値のノイズを避けるため、準々決勝以上に到達した組のみ。
       </p>
       <RankTable
         items={ps.ageGap.map((g) => ({

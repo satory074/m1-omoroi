@@ -54,8 +54,7 @@ export default function FinalsRecords({ fs }: { fs: FinalsStats }) {
             unit="大会"
           />
           <p className="legend">
-            「継続中」は最新の決勝({fs.finalStreaks.find((s) => s.ongoing)?.end ?? '—'}年)まで続いている組。
-            前の大会の決勝進出者が次の大会でも決勝に来たのは、延べ{fs.repeatFinalists.pairs}組中
+            「継続中」は最新の決勝({fs.finalStreaks.find((s) => s.ongoing)?.end ?? '—'}年)まで続いている組。前の大会の決勝進出者が次の大会でも決勝に来たのは、延べ{fs.repeatFinalists.pairs}組中
             <RevealButton
               reveal={repeatReveal}
               row="back"
@@ -87,9 +86,9 @@ export default function FinalsRecords({ fs }: { fs: FinalsStats }) {
             <h3 className="section-title">ラストイヤーで決勝</h3>
             <p className="section-note">
               出場資格の最後の年(結成10年目・2015年からは15年目)に決勝へ進んだ組。決勝進出の延べ{ly.finalists}組中
-              {ly.rows.length}組で、そのうち優勝は{lyChampions}組({percent(lyChampions, ly.rows.length)})。
-              決勝進出の組全体では{ly.finalists}組中{ly.champions}組({percent(ly.champions, ly.finalists)})が優勝しています。
-              {ly.rows.length < 30 && ' ラストイヤーの組は数が少ないので、この差だけで有利・不利とは言えません。'}
+              {ly.rows.length}組で、そのうち優勝は{lyChampions}組({percent(lyChampions, ly.rows.length)})。決勝進出の組全体では
+              {ly.finalists}組中{ly.champions}組({percent(ly.champions, ly.finalists)})が優勝しています。
+              {ly.rows.length < 30 && 'ラストイヤーの組は数が少ないので、この差だけで有利・不利とは言えません。'}
             </p>
             <HistoryTable caption="ラストイヤーで決勝">
               <thead>
@@ -134,8 +133,7 @@ export default function FinalsRecords({ fs }: { fs: FinalsStats }) {
 
       <h3 className="section-title">1人あたり平均点の歴代上位</h3>
       <p className="section-note">
-        ファーストラウンドの点を審査員1人あたりの平均にしたもの。審査員の人数は年によって5〜9人と違うので、合計点のままでは比べられません。
-        2001年は会場票(大阪・札幌・福岡)を除いた個人審査員7人の平均です。
+        ファーストラウンドの点を審査員1人あたりの平均にしたもの。審査員の人数は年によって5〜9人と違うので、合計点のままでは比べられません。2001年は会場票(大阪・札幌・福岡)を除いた個人審査員7人の平均です。
       </p>
       <HistoryTable caption="1人あたり平均点の歴代上位">
         <thead>
@@ -170,9 +168,7 @@ export default function FinalsRecords({ fs }: { fs: FinalsStats }) {
 
       <h3 className="section-title">歴代スコアランキング(得点偏差値)</h3>
       <p className="section-note">
-        偏差値 = その年のファーストラウンド得点内での (得点−平均)÷標準偏差×10+50。
-        審査員数・満点(2001年は1000点満点)・採点の辛さが違う年をまたいで比較するための正規化。
-        全{new Set(fs.deviationScores.map((d) => d.year)).size}大会の決勝進出全組を表示。
+        偏差値 = その年のファーストラウンドの得点の中での (得点−平均)÷標準偏差×10+50。審査員数・満点(2001年は1000点満点)・採点の辛さが違う年をまたいで比べるために、得点をこう換算しています。全{new Set(fs.deviationScores.map((d) => d.year)).size}大会の決勝進出全組を表示。
       </p>
       {(() => {
         // 上位20件(境界の同点は全部)を見せ、残りは折り畳む。以前は 199 行を一度に出していた。

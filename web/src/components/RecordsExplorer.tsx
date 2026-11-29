@@ -207,7 +207,7 @@ export default function RecordsExplorer() {
       <p className="section-note">
         {tier.label === '優勝' ? '王者' : `${tier.label}到達コンビ`}
         の出身地。マスの数字は延べ人数。県のマスをタップすると該当コンビを表示します。
-        {tier.key === 'final' && ' ★は王者の輩出数(延べ)。'}
+        {tier.key === 'final' && '★は王者の輩出数(延べ)。'}
       </p>
       <JapanGridMap
         rows={prefRows}
@@ -298,7 +298,7 @@ export default function RecordsExplorer() {
         <>
           <h3 className="section-title">{tier.countLabel}ランキング</h3>
           <p className="section-note">
-            {tier.label}に到達した年数(2001年からの全期間)。最高到達が{tier.label}の組のみ＝さらに上へ進んだ組は上位ラウンドで集計。同点は全組表示
+            {tier.label}に到達した年数(2001年からの全期間)。最高到達が{tier.label}の組のみで、さらに上へ進んだ組は上位ラウンドで集計。同点は全組表示
           </p>
           <HistoryTable caption={`${tier.countLabel}ランキング`}>
             <thead>
