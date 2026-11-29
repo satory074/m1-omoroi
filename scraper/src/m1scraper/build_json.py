@@ -1733,7 +1733,9 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
     除外する。辛口/甘口(diff)は「自分の点 − その組への個人審査員平均」の平均で、
     満点や採点の甘さが違う年をまたいでも比較できる相対値。行内の最高点/最低点は
     タイなら全員に計上。byYear の maxCombis/minCombis はその審査員自身がその年に
-    最も高く/低く評価した組(同点は全件。combiId は名寄せできない年は None)。最終決戦の投票集計(votes/champVotes)は voters がマージ
+    最も高く/低く評価した組(同点は全件。combiId は名寄せできない年は None)で、
+    maxCombis には1本目の順位 rank も付く。byYear の vote はその審査員が最終決戦で
+    票を入れた組(voters が無い年は None)。最終決戦の投票集計(votes/champVotes)は voters がマージ
     されている年のみが分母(finalVotes の満場一致/票差は votes から全年分)。
     """
     ov = judges_ov if judges_ov is not None else _load_judges_overrides()
@@ -1800,7 +1802,7 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
             if raw not in venue_set
         ]
         per_col: dict[int, dict] = {
-            i: {"scores": [], "combis": [], "diffs": [], "top": 0, "low": 0, "topRows": [], "lowRows": []}
+            i: {"scores": [], "combis": [], "ranks": [], "diffs": [], "top": 0, "low": 0, "topRows": [], "lowRows": []}
             for i, _, _ in cols
         }
         for row in finals.get("firstRound", []):
@@ -1818,6 +1820,7 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
                 pc = per_col[i]
                 pc["scores"].append(v)
                 pc["combis"].append(combi)
+                pc["ranks"].append(row.get("rank"))
                 pc["diffs"].append(v - row_mean)
                 pc["top"] += v == mx
                 pc["low"] += v == mn
@@ -1827,6 +1830,13 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
                     pc["lowRows"].append(ridx[id(row)])
         year_judges = []
         all_scores = [v for pc in per_col.values() for v in pc["scores"]]
+        final_round = finals.get("finalRound", [])
+        # 最終決戦でその審査員が票を入れた組(voters は judges 配列と同じ生表記)。
+        # voters が全行にマージされた年だけ。マージされていない年は全員 None
+        voters_merged = bool(final_round) and all("voters" in r for r in final_round)
+        vote_of = (
+            {v: _pick_combi(r) for r in final_round for v in r["voters"]} if voters_merged else {}
+        )
         for i, raw, canon in cols:
             pc = per_col[i]
             if not pc["scores"]:
@@ -1847,9 +1857,15 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
                     "min": mn_val,
                     # 採点の幅(母標準偏差)。幅の広い審査員ほど合計点の順位を動かす力が大きい
                     "sd": round(statistics.pstdev(pc["scores"]), 2),
-                    # その審査員がその年に最も高く/低く評価した組(同点は全件、出番順)
-                    "maxCombis": [c for v, c in zip(pc["scores"], pc["combis"]) if v == mx_val],
+                    # その審査員がその年に最も高く/低く評価した組(同点は全件、出番順)。
+                    # 最高点の組には1本目の順位も付ける(みんなも1位にした組か、その人だけが推した組かが分かる)
+                    "maxCombis": [
+                        {**c, "rank": r}
+                        for v, c, r in zip(pc["scores"], pc["combis"], pc["ranks"])
+                        if v == mx_val
+                    ],
                     "minCombis": [c for v, c in zip(pc["scores"], pc["combis"]) if v == mn_val],
+                    "vote": vote_of.get(raw),
                 }
             )
             c = career[canon]
@@ -1909,7 +1925,12 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
             for i, canon in full_cols:
                 first_perf[canon].append(opener["scores"][i] - col_stats[i][0])
                 first_perf_rows[canon].append(ridx[id(opener)])
-        final_round = finals.get("finalRound", [])
+        if voters_merged:
+            # 票を入れた人が全員、採点の列のある審査員として拾えているか(落ちると「—」で黙って出る)
+            got = {j["name"] for j in year_judges if j["vote"] is not None}
+            lost = [v for v in vote_of if v not in got]
+            if lost:
+                problems.append(f"{year}: 最終決戦の票の行き先を審査員の行に付けられない: {lost}")
         if year_judges:
             by_year_rows.append(
                 {
