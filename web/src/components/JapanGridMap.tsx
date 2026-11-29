@@ -185,7 +185,7 @@ export default function JapanGridMap({ rows, unit, nameLabel, badgeLabel = '王�
           <i style={{ background: rgb(mix(1)) }} />
         </span>
         <span>
-          少 → 多(数字=のべ{unit}数{max > 0 ? `・最多 ${max}${unit}` : ''})
+          少 → 多(数字=延べ{unit}数{max > 0 ? `・最多 ${max}${unit}` : ''})
           {hasBadges ? ` ／ ★=${badgeLabel}を輩出` : ''}
         </span>
       </div>

@@ -22,7 +22,7 @@ function LastYearSection({ ly }: { ly: LastYearEntrants | null }) {
       <h2 className="section-title">{ly.year}年がラストイヤーの組</h2>
       <p className="section-note">
         結成{ly.formed}年の組は、{ly.year}年が出場資格(結成{ly.limit}年以内)の最後の年です。{ly.year}年にエントリーした
-        {ly.combis.length}組が、今年どこまで進んだかを、進んだ回戦の深い順に並べています。
+        {ly.combis.length}組を、今年進んだ回戦の深い順に並べています。
       </p>
       <HistoryTable caption={`${ly.year}年がラストイヤーの組`}>
         <thead>

@@ -66,7 +66,7 @@ function TournamentTab() {
   return (
     <>
       <p className="page-lede">
-        エントリー数と回戦ごとの通過の推移。2001〜2010年は公式アーカイブに残っている範囲のみです。2011〜2014年は大会が開かれていません。
+        エントリー数と回戦ごとの通過の推移です。2001〜2010年は公式アーカイブに残っている範囲のみです。2011〜2014年は大会が開かれていません。
       </p>
       <Loaded q={q}>{(data) => <TournamentStats data={data} />}</Loaded>
     </>

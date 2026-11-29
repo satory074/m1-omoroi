@@ -136,9 +136,9 @@ export default function CombiPage() {
           出場と結果
         </h2>
         <p className="section-lede">
-          年を押すと、その年の一覧でこのコンビの行へ移ります。決勝の記号からは、その年の得点表へ移れます。
+          年を押すと、その年の一覧でこのコンビの行へ移ります。決勝の記号からはその年の得点表へ移れます。
           {combi.legacy &&
-            ' 2001〜2010年は公式アーカイブに基づく記録で、1回戦で敗退した年は記録が残っていないため載っていません。'}
+            '2001〜2010年は公式アーカイブに基づく記録で、1回戦で敗退した年は記録が残っていないため載っていません。'}
         </p>
         <TableRegion caption={`${combi.name}の出場年ごとの結果(新しい順)`} captionHidden className="history-table">
           <thead>
