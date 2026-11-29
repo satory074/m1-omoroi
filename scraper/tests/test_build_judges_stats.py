@@ -146,14 +146,15 @@ def test_year_judges_report_own_max_min_combis():
     matsu, kyojin = s["byYear"][0]["judges"]
     # 自己最高点の同点は全組を出番順で列挙
     assert matsu["max"] == 95
+    # 最高点の組には1本目の順位(rank)も付く。rank の無い行は None
     assert matsu["maxCombis"] == [
-        {"name": "A", "combiId": 1},
-        {"name": "B", "combiId": 2},
+        {"name": "A", "combiId": 1, "rank": None},
+        {"name": "B", "combiId": 2, "rank": None},
     ]
     assert matsu["min"] == 90
     assert matsu["minCombis"] == [{"name": "C", "combiId": None}]
     # 巨人: [90, 88, 93] → 最高はC(combiId なしはそのまま None)・最低はB
-    assert kyojin["maxCombis"] == [{"name": "C", "combiId": None}]
+    assert kyojin["maxCombis"] == [{"name": "C", "combiId": None, "rank": None}]
     assert kyojin["minCombis"] == [{"name": "B", "combiId": 2}]
 
 
@@ -222,3 +223,43 @@ def test_leave_one_out_skips_mismatched_years_and_keeps_ties_apart():
     [tied] = by_year[2018]["changes"]
     assert tied["tie"] and tied["added"] == [] and tied["dropped"] == []
     assert {c["name"] for c in tied["tied"]} == {"A", "B"}
+
+
+def test_each_judge_vote_is_the_final_row_listing_them():
+    """審査員の vote は voters にその人が居る最終決戦の行。票を入れた人数 = 票の合計。
+    voters の無い年は全員 None。最高点の組の rank はその行の1本目の順位"""
+    first = [
+        {"name": "A", "combiId": 1, "rank": 2, "scores": [95, 90, 91], "total": 276},
+        {"name": "B", "combiId": 2, "rank": 1, "scores": [93, 94, 92], "total": 279},
+        {"name": "C", "combiId": 3, "rank": 3, "scores": [90, 89, 93], "total": 272},
+    ]
+    y1 = _finals(
+        2020,
+        ["松本", "巨人", "新人"],
+        first,
+        [
+            {"name": "A", "combiId": 1, "votes": 2, "champion": True, "voters": ["松本", "新人"]},
+            {"name": "B", "combiId": 2, "votes": 1, "champion": False, "voters": ["巨人"]},
+        ],
+    )
+    y2 = _finals(  # voters 未マージの年
+        2021,
+        ["松本", "巨人"],
+        [dict(r, scores=r["scores"][:2]) for r in first],
+        [{"name": "A", "combiId": 1, "votes": 2, "champion": True}],
+    )
+    s = build_judges_stats([y1, y2], OV)
+    by_year = {y["year"]: y["judges"] for y in s["byYear"]}
+    finals = {2020: y1, 2021: y2}
+    for year, judges in by_year.items():
+        rows = finals[year]["finalRound"]
+        for j in judges:
+            listed = [r for r in rows if j["name"] in r.get("voters", [])]
+            want = {"name": listed[0]["name"], "combiId": listed[0]["combiId"]} if listed else None
+            assert j["vote"] == want
+            ranks = {r["name"]: r["rank"] for r in finals[year]["firstRound"]}
+            assert all(c["rank"] == ranks[c["name"]] for c in j["maxCombis"])
+    assert sum(j["vote"] is not None for j in by_year[2020]) == sum(r["votes"] for r in y1["finalRound"])
+    assert all(j["vote"] is None for j in by_year[2021])
+    matsu = next(j for j in by_year[2020] if j["name"] == "松本")
+    assert matsu["maxCombis"] == [{"name": "A", "combiId": 1, "rank": 2}]

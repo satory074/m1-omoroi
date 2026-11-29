@@ -98,15 +98,20 @@ export function JudgeCareerSection({ js }: { js: JudgesStats }) {
   )
 }
 
-/** 「点数 + その点を付けた組」のセル。同点は全組を「・」で並べ、その年の王者には「王者」の印(以前は👑の絵文字だけ) */
+/**
+ * 「点数 + その点を付けた組」のセル。同点は全組を「・」で並べ、その年の王者には「王者」の印(以前は👑の絵文字だけ)。
+ * showRank なら組の後ろに1本目の順位(合計N位)を添える
+ */
 function PickCell({
   score,
   combis,
   championId,
+  showRank,
 }: {
   score: number
-  combis: JudgePickCombi[]
+  combis: (JudgePickCombi & { rank?: number })[]
   championId: number | null
+  showRank?: boolean
 }) {
   return (
     <td className="judge-pick">
@@ -115,6 +120,7 @@ function PickCell({
         <span key={`${c.name}-${i}`} className="winner-item">
           {i > 0 && '・'}
           <CombiLink id={c.combiId}>{c.name}</CombiLink>
+          {showRank && c.rank != null && <span className="pick-rank">合計{c.rank}位</span>}
           {c.combiId != null && c.combiId === championId && <span className="chip chip-champion">王者</span>}
         </span>
       ))}
@@ -247,6 +253,79 @@ export function JudgesYearlySection({ js }: { js: JudgesStats }) {
             ))}
           </tbody>
         </HistoryTable>
+    </>
+  )
+}
+
+/**
+ * 審査員ごとの推し: 1人の審査員について、年ごとに「1本目で自分が一番高い点を付けた組」と
+ * 「最終決戦で票を入れた組」を並べる。好みの傾向は見る人が読み取る(割合などの集計は付けない)
+ */
+export function JudgePicksSection({ js }: { js: JudgesStats }) {
+  // 並びは通算記録の表と同じ(担当年数の多い順)
+  const judgeNames = useMemo(() => js.career.map((c) => c.name), [js.career])
+  // 審査員は URL(?judge=)に持たせる。戻る・共有で選んだ審査員が保たれる
+  const [judge] = useUrlParam<string>('judge', judgeNames[0], judgeNames)
+  const [params] = useSearchParams()
+  const judgeItems: ScrollNavItem[] = judgeNames.map((name) => {
+    const p = new URLSearchParams(params)
+    p.set('judge', name)
+    return { key: name, to: { search: `?${p}` }, label: name, current: name === judge, inPage: true }
+  })
+  const championOf = useMemo(
+    () => new Map(js.finalVotes.map((v) => [v.year, v.championCombiId])),
+    [js.finalVotes],
+  )
+  // 新しい年が上(最終決戦の得票の表と同じ向き)
+  const rows = [...js.byYear]
+    .reverse()
+    .flatMap((y) => y.judges.filter((j) => j.canonical === judge).map((j) => ({ year: y.year, j })))
+  return (
+    <>
+      <h2 className="section-title">審査員ごとの推し(1本目の最高点と最終決戦の票)</h2>
+      <p className="section-note">
+        その審査員が1本目で一番高い点を付けた組(同点は全組)と、最終決戦で票を入れた組。
+        「合計N位」はその組の1本目の合計点の順位で、1位ならほかの審査員も高く付けた組、下の順位ならその審査員が特に推した組です。
+        最終決戦は1本目の上位2〜3組が2本目のネタをして投票するので、自己最高点の組が最終決戦に残っていない年もあります。
+        2001年の会場票(大阪・札幌・福岡)は審査員ではないので載せていません。
+      </p>
+      <ScrollNav label="審査員" variant="pills" items={judgeItems} />
+      {rows.length > 0 && (
+        <HistoryTable caption={`${judge}の自己最高点と最終決戦の票`}>
+          <thead>
+            <tr>
+              <th scope="col">年</th>
+              <th scope="col">1本目の自己最高点</th>
+              <th scope="col">最終決戦の票</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ year, j }) => {
+              const championId = championOf.get(year) ?? null
+              return (
+                <tr key={`${year}:${j.name}`}>
+                  <td className="no">
+                    <Link to={finalsPath(year)}>{year}</Link>
+                  </td>
+                  <PickCell score={j.max} combis={j.maxCombis} championId={championId} showRank />
+                  <td className="names-cell">
+                    {j.vote ? (
+                      <span className="winner-item">
+                        <CombiLink id={j.vote.combiId}>{j.vote.name}</CombiLink>
+                        {j.vote.combiId != null && j.vote.combiId === championId && (
+                          <span className="chip chip-champion">王者</span>
+                        )}
+                      </span>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </HistoryTable>
+      )}
     </>
   )
 }

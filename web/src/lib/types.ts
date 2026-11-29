@@ -480,6 +480,11 @@ export interface JudgePickCombi {
   combiId: number | null
 }
 
+/** 自己最高点を付けた組。rank はその組の1本目の順位(合計点) */
+export interface JudgeTopCombi extends JudgePickCombi {
+  rank: number
+}
+
 export interface JudgeYearRow {
   name: string
   canonical: string
@@ -491,9 +496,11 @@ export interface JudgeYearRow {
   min: number
   /** 採点の幅(母標準偏差) */
   sd: number
-  /** max/min を付けた組(同点は全件) */
-  maxCombis: JudgePickCombi[]
+  /** max/min を付けた組(同点は全件)。max の組には1本目の順位が付く */
+  maxCombis: JudgeTopCombi[]
   minCombis: JudgePickCombi[]
+  /** 最終決戦でこの審査員が票を入れた組(審査員別の票が分からない年は null) */
+  vote: JudgePickCombi | null
   /** 行内の最高点/最低点を付けた組(top/low と同じ件数) */
   topRows: RosterRows
   lowRows: RosterRows

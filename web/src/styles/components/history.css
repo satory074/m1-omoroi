@@ -60,6 +60,13 @@
   font-weight: var(--fw-bold);
 }
 
+/* 自己最高点の組の1本目の順位(審査員ごとの推し) */
+.history td.judge-pick .pick-rank {
+  margin-left: var(--space-1);
+  font-size: var(--fs-2);
+  color: var(--c-text-muted);
+}
+
 .history .chip {
   margin-left: var(--space-1);
 }

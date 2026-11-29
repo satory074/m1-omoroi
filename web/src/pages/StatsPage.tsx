@@ -9,6 +9,7 @@ import {
   JudgeCareerSection,
   JudgeFirstPerformerSection,
   JudgeLeaveOneOutSection,
+  JudgePicksSection,
   JudgeScoreExtremesSection,
   JudgeSplitSection,
   JudgeStandardizedSection,
@@ -115,6 +116,7 @@ function JudgesTab() {
           <>
             <JudgeCareerSection js={js} />
             <JudgesYearlySection js={js} />
+            <JudgePicksSection js={js} />
             <JudgeStandardizedSection js={js} />
             <JudgeLeaveOneOutSection js={js} />
             <JudgeSplitSection js={js} />
