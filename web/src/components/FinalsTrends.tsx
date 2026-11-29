@@ -55,11 +55,11 @@ export default function FinalsTrends({ fs }: { fs: FinalsStats }) {
 
   return (
     <>
-      <h3 className="section-title">出番順別の成績(ファーストラウンド)</h3>
+      <h3 className="section-title">出番順別の成績(1本目)</h3>
       <p className="section-note">
-        どの出番順が優勝しやすいか。全{fs.firstRoundOrderStats[0]?.appearances ?? 0}大会分。10番手は決勝10組の年(2017年以降ほか)のみ。「平均偏差値」はその年の1本目の合計点を偏差値(その年の平均が50、標準偏差が10)にして、出番ごとに平均したものです。比べる目安は全体の平均の50。1つの出番は各年1組なので、1大会ぶんの出来で大きく動きます。
+        どの出番順が優勝しやすいかを、全{fs.firstRoundOrderStats[0]?.appearances ?? 0}大会分で集計しています。10番手があるのは決勝10組の年(2017年以降ほか)だけです。「平均偏差値」はその年の1本目の合計点を偏差値(その年の平均が50、標準偏差が10)にして、出番ごとに平均したものです。比べる目安は全体の平均の50です。1つの出番は各年1組なので、1大会ぶんの出来で大きく動きます。
       </p>
-      <HistoryTable caption="出番順別の成績(ファーストラウンド)">
+      <HistoryTable caption="出番順別の成績(1本目)">
           <thead>
             <tr>
               <th scope="col">出番順</th>
@@ -228,9 +228,9 @@ export default function FinalsTrends({ fs }: { fs: FinalsStats }) {
 
       <SemifinalsBeforeFirstFinal data={fs.semifinalsBeforeFirstFinal} />
 
-      <h3 className="section-title">王者のファーストラウンド順位</h3>
+      <h3 className="section-title">王者の1本目の順位</h3>
       <p className="section-note">優勝コンビが1本目で何位だったか。</p>
-      <HistoryTable caption="王者のファーストラウンド順位">
+      <HistoryTable caption="王者の1本目の順位">
           <thead>
             <tr>
               <th scope="col">1本目の順位</th>
@@ -253,7 +253,7 @@ export default function FinalsTrends({ fs }: { fs: FinalsStats }) {
 
       <h3 className="section-title">1本目の1位と2位の点差</h3>
       <p className="section-note">
-        ファーストラウンド1位と2位の合計点差(接戦順)。審査員数・満点が年により違うため点差の単純比較は目安。
+        1本目の1位と2位の合計点差(接戦順)。審査員数・満点が年により違うため点差の単純比較は目安。
       </p>
       <HistoryTable caption="1本目の1位と2位の点差">
           <thead>
@@ -286,9 +286,9 @@ export default function FinalsTrends({ fs }: { fs: FinalsStats }) {
 
       <h3 className="section-title">結成年数別の到達数</h3>
       <p className="section-note">
-        結成N年 = 大会年 − 結成年(出場資格と同じ数え方)。決勝/準決勝/準々決勝は延べ(コンビ×年)で、上位ラウンドに進んだ年は下位ラウンドにも数える。優勝・決勝の数字を押すとその組が出ます(準決勝・準々決勝は延べ数百〜千組あるので数だけ)。
+        結成N年 = 大会年 − 結成年です(出場資格と同じ数え方)。決勝/準決勝/準々決勝は延べ(コンビ×年)で、上位ラウンドに進んだ年は下位ラウンドにも数えます。優勝・決勝の数字を押すとその組が出ます(準決勝・準々決勝は延べ数百〜千組あるので数だけ)。
         {hasUnknown &&
-          `結成年不明の延べ${unknown.final + unknown.semifinal + unknown.quarterfinal}件(決勝${unknown.final}・準決勝${unknown.semifinal}・準々決勝${unknown.quarterfinal})は除外。`}
+          `結成年不明の延べ${unknown.final + unknown.semifinal + unknown.quarterfinal}件(決勝${unknown.final}・準決勝${unknown.semifinal}・準々決勝${unknown.quarterfinal})は除いています。`}
       </p>
       <HistoryTable caption="結成年数別の到達数">
           <thead>
@@ -418,7 +418,7 @@ export default function FinalsTrends({ fs }: { fs: FinalsStats }) {
 
       <h3 className="section-title">事務所別 決勝進出</h3>
       <p className="section-note">
-        延べ = 決勝(ファーストラウンド)出場のコンビ×年。所属は公式コンビDBの現行表記のため、移籍・改名は現在の所属で集計。
+        延べ = 決勝(ファーストラウンド)出場のコンビ×年。所属は公式コンビ情報の現行表記のため、移籍・改名は現在の所属で集計。
         {fs.agencyFinalsExcluded > 0 && `所属不明の延べ${fs.agencyFinalsExcluded}件は除外。`}
       </p>
       <HistoryTable caption="事務所別 決勝進出">
@@ -473,7 +473,7 @@ function SemifinalsBeforeFirstFinal({ data }: { data: FinalsStats['semifinalsBef
     <>
       <h3 className="section-title">何度目の準決勝で初めて決勝に届いたか</h3>
       <p className="section-note">
-        初めて決勝に進んだ年までに、準決勝に何回出たか(その年を含む。敗者復活から決勝に進んだ年も、その年の準決勝に出ているので数えます)。
+        初めて決勝に進んだ年までに、準決勝に何回出たかを数えています(その年を含む。敗者復活から決勝に進んだ年も、その年の準決勝に出ているので数えます)。
         {data.sinceYear}年以降に初めて決勝へ進んだ{data.combis}組が対象です({data.sinceYear}年は第1回なので、その年の決勝進出組は全組1回目)。
         {firstTry && (
           <>
@@ -508,7 +508,7 @@ function SemifinalsBeforeFirstFinal({ data }: { data: FinalsStats['semifinalsBef
           ))}
         </tbody>
       </HistoryTable>
-      <p className="legend">組の名前の横の年は初めて決勝に進んだ年。準決勝の記録は決勝の得点表がある年(休止の2011〜2014年を除く)だけ数えます。</p>
+      <p className="legend">組の名前の横の年は初めて決勝に進んだ年です。準決勝の記録は決勝の得点表がある年(休止の2011〜2014年を除く)だけ数えます。</p>
     </>
   )
 }

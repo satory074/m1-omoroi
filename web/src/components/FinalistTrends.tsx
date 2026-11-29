@@ -104,7 +104,7 @@ export function FinalistAgeSection({ rows }: { rows: FinalistsYear[] }) {
     <section className="chart-card">
       <h3 className="section-title">決勝進出者の年齢と結成年数</h3>
       <p className="section-note">
-        決勝(ファーストラウンド)に進んだ組の、メンバーの平均年齢と、コンビの平均結成年数(大会年 − 結成年)。年齢は各年の決勝の日の満年齢です。出場資格は2010年までが結成10年以内、2015年から結成15年以内に広がりました。
+        決勝(ファーストラウンド)に進んだ組の、メンバーの平均年齢と、コンビの平均結成年数(大会年 − 結成年)です。年齢は各年の決勝の日の満年齢です。出場資格は2010年までが結成10年以内、2015年から結成15年以内に広がりました。
         {early.length > 0 && late.length > 0 && `平均年齢は2010年までが${range(early)}、2015年以降は${range(late)}です。`}
       </p>
       <div className="chart-pair">
@@ -271,7 +271,7 @@ export function FinalistMakeupSection({ rows, roster }: { rows: FinalistsYear[];
         aria="決勝進出組の出身地(関西)の内訳の積み上げ棒グラフ。数値は下の「表で見る」にあります"
       />
       <p className="legend">
-        関西 = 大阪・京都・兵庫・奈良・和歌山・滋賀(公式コンビ情報の出身地。活動の拠点ではありません)。
+        関西 = 大阪・京都・兵庫・奈良・和歌山・滋賀です(公式コンビ情報の出身地。活動の拠点ではありません)。
         {hasUnknownOrigin && '出身地が分からない人がいる組はグラフから外し、表に「不明」として出します。'}
       </p>
       <h4 className="chart-small-title">所属事務所</h4>

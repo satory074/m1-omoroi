@@ -113,7 +113,7 @@ export default function TournamentStats({ data }: { data: Stats }) {
             ))}
           </tbody>
         </HistoryTable>
-      <p className="legend">各セルは「通過数/出場数」。押すと、その年のその回戦の一覧を開きます。</p>
+      <p className="legend">各セルは「通過数/出場数」です。押すと、その年のその回戦の一覧を開きます。</p>
 
       <FormationReachSection reach={data.formationReach} />
     </>
@@ -180,7 +180,7 @@ function FormationReachSection({ reach }: { reach: FormationReach }) {
     <section className="chart-card">
       <h2 className="section-title">結成年数別の勝ち上がり率</h2>
       <p className="section-note">
-        結成何年目(大会の年 − 結成年)の組が、その回戦かそれより先まで進んだ割合です({span}の合計、延べ{total.toLocaleString('ja-JP')}組)。到達率 = その回戦以降まで進んだ延べ組数 ÷ その結成年数で出場した延べ組数。シードで回戦を飛ばした組や、3回戦の無かった2020年に準々決勝へ進んだ組も「3回戦以降」に入ります。
+        結成何年目(大会の年 − 結成年)の組が、その回戦かそれより先まで進んだ割合です({span}の合計、延べ{total.toLocaleString('ja-JP')}組)。到達率 = その回戦以降まで進んだ延べ組数 ÷ その結成年数で出場した延べ組数です。シードで回戦を飛ばした組や、3回戦の無かった2020年に準々決勝へ進んだ組も「3回戦以降」に入ります。
       </p>
       <p className="section-note">
         年数が長いほど高くなりますが、勝ち上がれない組は解散して分母から消えていくので、「続けると強くなる」という年数そのものの効果とは言えません。結成年は公式サイトのコンビ情報の登録値です。下の「表で見る」で準決勝以降・決勝の組数を押すと、その組が出ます。
