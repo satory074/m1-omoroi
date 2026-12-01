@@ -120,22 +120,37 @@ def build_years(records: list[dict]) -> dict[int, dict]:
     return out
 
 
-def validate_years(year_files: dict[int, dict]):
-    """回戦を追うごとに人数が減ることを検証(構造変化・パース漏れの検知)。"""
+def validate_years(year_files: dict[int, dict], wildcards: dict[int, int] | None = None):
+    """回戦を追うごとに人数が減ることを検証(構造変化・パース漏れの検知)。
+
+    wildcards = {年: ワイルドカード勝者のコンビID}(annotate_wildcards の戻り値)。
+    """
+    wildcards = wildcards or {}
     problems = []
     for year, yf in year_files.items():
         appeared = {rk: 0 for rk in ROUND_KEYS}
         passed = {rk: 0 for rk in ROUND_KEYS}
+        wildcard_extra = 0
         for e in yf["entries"]:
             for rk, res in e["results"].items():
                 appeared[rk] += 1
                 if res in PASSING:
                     passed[rk] += 1
+            # 準決勝にはワイルドカード(準々決勝の敗退組から1組)も進む。公式DBが勝者の準々決勝を
+            # 「通過」に書き換えた年は通過の数に入っているので、敗退のまま残っている年だけ足す
+            if (
+                e.get("id") is not None
+                and e["id"] == wildcards.get(year)
+                and e["results"].get("quarterfinal") not in PASSING
+            ):
+                wildcard_extra += 1
         # 敗者復活戦は本線と人数が独立なので単調性チェックから除外。
         # ただし決勝には敗者復活戦の勝者も進むため、その分を許容する
         chain = [rk for rk in ROUND_KEYS if rk != "playoff" and appeared[rk] > 0]
         for a, b in zip(chain, chain[1:]):
             allowed = passed[a] + (passed["playoff"] if b == "final" else 0)
+            if a == "quarterfinal" and b == "semifinal":
+                allowed += wildcard_extra
             if appeared[b] > allowed:
                 problems.append(
                     f"{year}: {b} 出場 {appeared[b]}人 > 前回戦通過 {allowed}人"
@@ -783,6 +798,70 @@ def merge_final_votes(all_finals: list[dict], votes_by_year: dict) -> list[str]:
     for p in problems:
         print(f"[build] final_votes整合性警告: {p}")
     return problems
+
+
+def _load_wildcards() -> dict:
+    """overrides/wildcard.json(年 → ワイルドカード勝者 {id, name, source})を読む。"""
+    path = OVERRIDES_DIR / "wildcard.json"
+    if not path.exists():
+        return {}
+    return {k: v for k, v in json.loads(path.read_text(encoding="utf-8")).items() if k.isdigit()}
+
+
+def annotate_wildcards(
+    year_files: dict[int, dict], records: list[dict], overrides: dict
+) -> tuple[dict[int, int], list[str]]:
+    """ワイルドカード(準々決勝の敗退組から投票で準決勝へ進む1組)の勝者に印を付ける。
+
+    年度ファイルの行に wildcard: true、コンビの history[年] にも wildcard: true(コンビ詳細の束に載せる)。
+    勝者は overrides/wildcard.json の id。公式DBは勝者の準々決勝を後から「通過」に書き換える年が
+    多いので、結果からは決められない。表に無い年だけ「準々決勝が敗退なのに準決勝に結果がある組」が
+    ちょうど1組ならそれを勝者とし、表への追記を促す(新シーズン用)。
+    表の組がその年の準々決勝と準決勝の両方に結果を持たなければ付けずに警告する(誤った印より印なし)。
+    戻り値 = ({年: 勝者のコンビID}, 警告)。
+    """
+    problems = []
+    winners: dict[int, int] = {}
+    rec_by_id = {r["id"]: r for r in records}
+    for year, yf in sorted(year_files.items()):
+        rows_by_id = {e["id"]: e for e in yf["entries"] if e.get("id") is not None}
+        # 敗退から準決勝へ進んだ組(書き換え前ならワイルドカードの勝者)
+        derived = sorted(
+            cid
+            for cid, e in rows_by_id.items()
+            if e["results"].get("quarterfinal") in ("fail", "fail_inferred")
+            and "semifinal" in e["results"]
+        )
+        entry = overrides.get(str(year))
+        if entry is None:
+            if not derived:
+                continue
+            if len(derived) > 1:
+                problems.append(f"{year}: 準々決勝で敗退して準決勝に出た組が {len(derived)} 組ある {derived}")
+                continue
+            target = derived[0]
+            problems.append(
+                f"{year}: overrides/wildcard.json に無いので {rows_by_id[target]['name']}(id {target}) を"
+                "自動で勝者にした。表に1年分を足すこと"
+            )
+        else:
+            target = entry["id"]
+            if derived and derived != [target]:
+                problems.append(f"{year}: 表の勝者 id {target} と、敗退から準決勝へ進んだ組 {derived} が食い違う")
+        row = rows_by_id.get(target)
+        if row is None or "quarterfinal" not in row["results"] or "semifinal" not in row["results"]:
+            problems.append(
+                f"{year}: 勝者 id {target} がこの年の準々決勝と準決勝の両方に結果を持たない(印を付けない)"
+            )
+            continue
+        row["wildcard"] = True
+        hist = rec_by_id.get(target, {}).get("history", {}).get(str(year))
+        if hist is not None:
+            hist["wildcard"] = True
+        winners[year] = target
+    for p in problems:
+        print(f"[build] wildcard整合性警告: {p}")
+    return winners, problems
 
 
 def _load_finals_extra() -> dict:
@@ -2252,7 +2331,11 @@ def build():
             year_files[int(year_str)] = yf
             print(f"[build] {year_str}: アーカイブ {len(yf['entries'])}組 (ID紐付け {linked}組)")
 
-    validate_years({y: yf for y, yf in year_files.items() if yf["source"] == "official-db"})
+    # ワイルドカードの勝者(公式DB由来の年だけ。2015年以降)。人数の検証で準決勝の+1を許すので先に付ける
+    db_years = {y: yf for y, yf in year_files.items() if yf["source"] == "official-db"}
+    wildcards, _ = annotate_wildcards(db_years, records, _load_wildcards())
+    print(f"[build] ワイルドカードの勝者 {len(wildcards)}年分に印")
+    validate_years(db_years, wildcards)
 
     # ランキングはアーカイブ統合前に集計(「2015年以降の通算記録」の意味を維持)
     rankings = build_rankings(records)

@@ -1,0 +1,15 @@
+{
+  "_note": "ワイルドカード(準々決勝で敗退した組から1組が準決勝へ進む枠)の勝者。年 → {id: コンビID, name: その年の名前, source: 出典}。公式DBは勝者の準々決勝を後から「通過」に書き換える年が多く(2026-12 時点で敗退のまま残るのは2019・2022年の金属バットだけ)、結果からは決められないので手で書く。build_json.py の annotate_wildcards が年度一覧・コンビ詳細に印を付ける。id がその年の準々決勝と準決勝の両方に結果のある組でなければ付けずに警告する。決め方: 2015〜2017年は GYAO!ワイルドカード枠、2026年は M-1 の LINE の投票(TVer で動画を見て投票)。新シーズンは勝者が決まったら1年分を足す。",
+  "2015": {"id": 982, "name": "ニッポンの社長", "source": "https://ja.wikipedia.org/wiki/M-1グランプリ2015"},
+  "2016": {"id": 390, "name": "馬鹿よ貴方は", "source": "https://ja.wikipedia.org/wiki/M-1グランプリ2016"},
+  "2017": {"id": 1833, "name": "アキナ", "source": "https://ja.wikipedia.org/wiki/M-1グランプリ2017"},
+  "2018": {"id": 5761, "name": "魔人無骨(現・令和ロマン)", "source": "https://ja.wikipedia.org/wiki/M-1グランプリ2018"},
+  "2019": {"id": 1835, "name": "金属バット", "source": "https://ja.wikipedia.org/wiki/M-1グランプリ2019"},
+  "2020": {"id": 3305, "name": "ラランド", "source": "https://ja.wikipedia.org/wiki/M-1グランプリ2020"},
+  "2021": {"id": 4033, "name": "滝音", "source": "https://ja.wikipedia.org/wiki/M-1グランプリ2021"},
+  "2022": {"id": 1835, "name": "金属バット", "source": "https://ja.wikipedia.org/wiki/M-1グランプリ2022"},
+  "2023": {"id": 646, "name": "ダブルヒガシ", "source": "https://ja.wikipedia.org/wiki/M-1グランプリ2023"},
+  "2024": {"id": 1525, "name": "ロングコートダディ", "source": "https://ja.wikipedia.org/wiki/M-1グランプリ2024"},
+  "2025": {"id": 4033, "name": "滝音", "source": "https://ja.wikipedia.org/wiki/M-1グランプリ2025"},
+  "2026": {"id": 2751, "name": "エバース", "source": "https://www.m-1gp.com/combi/2751.html(準々決勝：敗退 準決勝：出場予定。公式日程の準決勝 /schedule/json/900.json の出場者にも載る)"}
+}

@@ -29,6 +29,8 @@ export interface YearEntry {
   photo?: string
   /** その年まで(その年を含む)の最高戦績。1..6=回戦、7=優勝(rounds.ts の BEST_CHAMPION)。結果が無い組は無し */
   best?: number
+  /** その年のワイルドカード(準々決勝の敗退組から投票で準決勝へ)の勝者。各年1組 */
+  wildcard?: true
 }
 
 export interface YearFile {
@@ -51,7 +53,7 @@ export interface YearSummary {
   rounds: { round: RoundKey; appeared: number; passed: number }[]
   champion: { id: number | null; name: string } | null
   /** 決勝・準決勝・準々決勝に出た組(上の回戦から、五十音順) */
-  reached: { round: RoundKey; combis: { id: number | null; name: string }[] }[]
+  reached: { round: RoundKey; combis: { id: number | null; name: string; wildcard?: true }[] }[]
 }
 
 export interface MetaFile {
@@ -91,7 +93,13 @@ export interface CombiDetail {
   photo?: string | null
   history: Record<
     string,
-    { no: number | null; results: Partial<Record<RoundKey, ResultKey>>; raw?: Record<string, string> }
+    {
+      no: number | null
+      results: Partial<Record<RoundKey, ResultKey>>
+      raw?: Record<string, string>
+      /** その年のワイルドカードの勝者(準々決勝の敗退組から投票で準決勝へ) */
+      wildcard?: true
+    }
   >
   officialUrl?: string
   /** 合成コンビ(2001〜2010・公式コンビDB未収録)は officialUrl の代わりに Wikipedia を持つ */
