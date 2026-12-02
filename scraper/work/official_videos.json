@@ -1,8 +1,1242 @@
 {
  "source": "youtube-official-v1",
  "channelId": "UCCTMMUDmBo6PXc7GmVHPrkw",
- "fetchedAt": "2026-11-30",
+ "fetchedAt": "2026-12-02",
  "playlists": [
+  {
+   "id": "PLH3QuRbSzebE",
+   "title": "準々決勝ネタ 2026",
+   "year": 2026,
+   "round": "quarterfinal",
+   "kind": "準々決勝ネタ",
+   "count": 102,
+   "videos": [
+    {
+     "id": "taPDG3q2yUI",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ガクヅケ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "ApcxV5zulV8",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "おミルク",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "LqTwi8UlLn8",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "演芸おんせん",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "Y4b8pAq37io",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ハルひなた",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "x6dztM2AYYE",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "金魚番長",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "4s1x-XjDJpo",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "九字路",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "CyLEKWLSIqo",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "まぐろ兄弟",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "j049_A3gEEk",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "つめたいごはん",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "briPEh09m9A",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "シモリュウ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "gdZxhlMwoGA",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "コーツ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "-nIo-xM8U00",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ごぞうろっぷ",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "I_DGeSYMW_0",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ブラゴーリ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "m_ngJYOITUM",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ぎょうぶ",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "suILxXMZO-k",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "東京ホテイソン",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "no7_Z8ECLVg",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "鉄人小町",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "w9qjflBTaB8",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ビックシカゴ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "Vv3JFsIcdNg",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "いつもたいしゃ",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "wVrrxTCG9L4",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "チェリー大作戦",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "cwSp9Zjxebo",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "銀鬼",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "-P_f5sTcAgk",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "天ロクの丘",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "W5jVOThOsjE",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "マグリット",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "RnCCSy7L1IY",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "タチマチ",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "kulXOgOOc8E",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "侍スライス",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "AyECmFUNzN8",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ぐろう",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "nJSwt5vSdFU",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "蛙亭",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "L1zTd6kpYMQ",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "シシガシラ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "mlh8nSPfwhM",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "丸亀じゃんご",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "BhHaXmlVvTk",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "うえしえがしら",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "U8XFbWjC4VI",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "センチネル",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "2HhjVZbY4kQ",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "コメジマン",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "2fghluHns7Q",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "軟水",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "qMnQmhfwe4s",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "TCクラクション",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "nV1cwmDKW38",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "マーティー",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "mh1iNwbGz7M",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "鯖のTシャツ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "jX7Dzykak-s",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ビスケットブラザーズ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "lNLCffskFuw",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "オダウエダ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "DSqsEQvSjXQ",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "コットン",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "nOtEVgWy6lA",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "幸のとり",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "PO_pkYP51IM",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "センリーズ",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "_MLyo7pytBA",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "愛凛冴",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "zxuLb5cYTII",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "エバース",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "hH87_CYXyE0",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "バリカタ友情飯",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "z4CfTrNUbk4",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "兄弟",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "LBohTIrWmaw",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "カラタチ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "2GiinVw1Jjw",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ふゆう空間",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "qsAoKXOCQYs",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "あなたとネ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "IZ01vVrWeRM",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ザ・クズレルズ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "9990ikpo_fg",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "おおぞらモード",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "2ehByuuOjPg",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "今夜も星が綺麗",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "PLmc6eZFqSY",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "チューリップフィクサー",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "y1fSGDxQQ4Y",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "フランスピアノ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "9V5MVFlx07U",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "四千頭身。",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "BIkUjkuQLMM",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "さすらいラビー",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "c3-EZBw42-Q",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "カーネーション",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "np7QPxOSV2o",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "太鵬",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "H2kCDVz61zM",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ただならぬ刀",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "XYVLsNRglg8",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ネイビーズアフロ",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "_Bo0rbKhhJ8",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ヨネダ2000",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "LyKPvavqRXg",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ラパルフェ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "8r1sezsNkgc",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "天才ピアニスト",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "4quYepszJBo",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "男性ブランコ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "HotNuYXJYxc",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "シカノシンプ",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "3XgXTunxSTM",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "くらげ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "W0PXk_KfX_I",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ドンデコルテ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "o93NxXINCEU",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "畑・前島ペア",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "Kzh9TBcxwu4",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "生姜猫",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "ZAya6sUhmWo",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "相性はいいよね",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "hd8nuL8oizQ",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "もも",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "WBB4MkxuraM",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "うちまつげ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "gN16AZM6E9w",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "国背負い",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "Jgo96bDx0Fo",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "オーパスツー",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "rbDIwXMhg9Y",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "マリーマリー",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "FGQcehKpifI",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "神楽",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "tFT_h7CASkA",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "無尽蔵",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "A2AHpJcsw4o",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ゆにばーす",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "kvdtIqMwg-4",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ジグロポッカ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "1dc9e-yUjrM",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "おとうふ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "m3i5TPthKY4",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ピュート",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "S48dSlAhxow",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ストロングブルジュニア",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "Gff_XK_HdY4",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "カベポスター",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "oxKRAoDdbM8",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "生ハムバジルチーズ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "aFGDLtqi4tk",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "紅しょうが",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "kLcdjvG7KkY",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "マルセイユ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "-stckGCRPto",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "きしたかの",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "uIyUvd3oTuM",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "フースーヤ",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "fGvju_dwhTk",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ドンココ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "1BxHRN9pR14",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "豆鉄砲",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "yINsTd5u2JQ",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "滝音",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "h-9yd1hh8So",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "元祖いちごちゃん",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "lxt6ALYVZqI",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "レナチョ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "czmJXgZPB7c",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "例えば炎",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "Zd_CGssRhAg",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "伝書鳩",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "l0VLkdw6UCc",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "バベコンブ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "858zPLxE7kI",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ゼロカラン",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "Nyem1nQtoKU",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ストレッチーズ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "hfYp2yZb8mY",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "パンプキンポテトフライ",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "socvrSWoBuE",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "からし蓮根",
+       "label": null
+      }
+     ],
+     "at": "11/20(金) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "uGZ5JetufUg",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ミカボ",
+       "label": null
+      }
+     ],
+     "at": "11/19(木) 東京 ルミネtheよしもと"
+    },
+    {
+     "id": "eBTO6TJv-io",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "彼岸花",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "_ogFCK2VNy4",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ナナ",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "aV049VczJcE",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "ミケネ系",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    },
+    {
+     "id": "1B1UK6Xrf8Q",
+     "year": 2026,
+     "round": "quarterfinal",
+     "names": [
+      {
+       "name": "母性人",
+       "label": null
+      }
+     ],
+     "at": "11/18(水) 大阪 なんばグランド花月"
+    }
+   ]
+  },
   {
    "id": "PLANu0hMCCCfw",
    "title": "3回戦ネタ 2026",
