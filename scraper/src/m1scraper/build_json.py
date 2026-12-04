@@ -632,11 +632,17 @@ BREAKDOWN_ROUNDS = (("quarterfinal", 2010, 2015), ("semifinal", 2001, 2002), ("f
 ENTRY_NO_ROUNDS = ("quarterfinal", "semifinal", "final")
 
 
-def build_round_stats(year_files: dict[int, dict], names_by_id: dict[int, str]) -> dict:
+def build_round_stats(
+    year_files: dict[int, dict],
+    names_by_id: dict[int, str],
+    seasons: dict[int, dict] | None = None,
+    wildcards: dict[int, int] | None = None,
+) -> dict:
     """記録・統計「大会」タブの回戦の到達(data/round_stats.json)。
 
     stats.json はトップページも読み事前描画にも埋め込むので、名前の一覧の多いこちらは別ファイルにする。
     名前は combis([コンビID, 表示名])と roster([年, combis の添字])に1度だけ並べ、どの一覧も roster の添字で持つ。
+    seasons = 年ごとの準々決勝・準決勝の日程(official_schedule.load_seasons)、wildcards = {年: ワイルドカードの勝者ID}。
     """
     combis: list[list] = []
     combi_idx: dict = {}
@@ -765,6 +771,8 @@ def build_round_stats(year_files: dict[int, dict], names_by_id: dict[int, str]) 
         if sum(qt["reached"][rk] for qt in quint) != total:
             raise SystemExit(f"[build] round_stats: 早さ別の {rk} の合計が年度ファイルの到達数と合わない")
 
+    schedule = _schedule_stats(seasons or {}, year_files, wildcards or {}, names_by_id, ref, named)
+
     _check_named_counts("round_stats", named, len(roster))
     q_line = " / ".join(
         f"{qt['q']}: {qt['reached']['quarterfinal']}/{qt['entries']}" for qt in quint
@@ -777,8 +785,153 @@ def build_round_stats(year_files: dict[int, dict], names_by_id: dict[int, str]) 
         "breakdown": breakdown,
         "entryNo": {"rows": no_rows, "record": record},
         "entryQuintiles": {"years": quint_years, "rows": quint},
+        "schedule": schedule,
         # 大会の途中の年(決勝は決まった組まで、の注記用)
         "pendingYear": max((y for y, yf in year_files.items() if not _season_done(yf)), default=None),
+    }
+
+
+# 準々決勝の1日の出番を4つに等分したときの名前(トップバッター・トリは別の行で、4区分にも含めて数える)
+QF_QUARTERS = ("q1", "q2", "q3", "q4")
+
+
+def _schedule_stats(
+    seasons: dict[int, dict],
+    year_files: dict[int, dict],
+    wildcards: dict[int, int],
+    names_by_id: dict[int, str],
+    ref,
+    named: list,
+) -> dict:
+    """準決勝の出番順・ブロック、準々決勝の会場・出番と、その先へ進んだ組(round_stats.json の schedule)。
+
+    数えるのは審査で選ばれた組だけ: 決勝進出 = 準決勝の通過(敗者復活戦の勝者は入れない)、
+    準決勝進出 = 準々決勝の通過で、ワイルドカード(投票)の勝者は入れない。
+    ワイルドカードの勝者は2017年から準決勝の1番手に固定(公式の進行)なので、出番の行とブロックから外して別の行にする。
+    出番は日程の並び(欠席を除いた実際の出番)。年度ファイルと組が合わない年・回戦は警告して使わない。
+    """
+    from .official_schedule import check_season
+
+    def bucket(**keys):
+        return {**keys, "n": 0, "next": 0, "rows": [], "nextRows": []}
+
+    def add(b: dict, r: int, advanced: bool) -> None:
+        b["n"] += 1
+        b["rows"].append(r)
+        if advanced:
+            b["next"] += 1
+            b["nextRows"].append(r)
+
+    sf_pos: dict[int, dict] = {}
+    sf_wc = bucket(key="wildcard")
+    sf_blocks: dict[str, dict] = {}
+    qf_venues: dict[tuple[int, str], dict] = {}
+    qf_order = {k: bucket(key=k) for k in ("top", *QF_QUARTERS, "tori")}
+    used = {"semifinal": [], "quarterfinal": []}
+    sf_total = qf_total = qf_days = 0
+
+    for year, season in sorted(seasons.items()):
+        yf = year_files.get(year)
+        if yf is None:
+            print(f"[build] 年ごとの日程 {year}: 年度ファイルが無いので使いません")
+            continue
+        wc = wildcards.get(year)
+        problems = check_season(season, yf, wc)
+        by_id = {e["id"]: e for e in yf["entries"] if e.get("id") is not None}
+
+        def usable(rk: str, *need: str) -> bool:
+            if problems[rk]:
+                print(f"[build] 年ごとの日程 {year} {rk}: 使いません({'; '.join(problems[rk])})")
+                return False
+            ids = [int(c) for v in season["rounds"][rk] for c in v["entrants"]]
+            if any(by_id[c]["results"].get(k) == "scheduled" for c in ids for k in need):
+                return False  # まだ結果が出ていない
+            return True
+
+        def r_of(cid: int) -> int:
+            return ref(year, cid, cid, names_by_id.get(cid, by_id[cid]["name"]))
+
+        if usable("semifinal", "semifinal"):
+            used["semifinal"].append(year)
+            for v in season["rounds"]["semifinal"]:
+                groups = v.get("groups") or [""] * len(v["entrants"])
+                for i, c in enumerate(v["entrants"], 1):
+                    cid = int(c)
+                    fin = by_id[cid]["results"].get("semifinal") in PASSING
+                    r = r_of(cid)
+                    sf_total += 1
+                    if cid == wc:
+                        add(sf_wc, r, fin)
+                        continue
+                    add(sf_pos.setdefault(i, bucket(key=str(i))), r, fin)
+                    add(sf_blocks.setdefault(groups[i - 1] or "?", bucket(key=groups[i - 1] or "?")), r, fin)
+
+        if usable("quarterfinal", "quarterfinal", "semifinal"):
+            used["quarterfinal"].append(year)
+            for v in season["rounds"]["quarterfinal"]:
+                ids = [int(c) for c in v["entrants"]]
+                n = len(ids)
+                qf_days += 1
+                area = v.get("area") or "不明"
+                vb = qf_venues.setdefault((year, area), {**bucket(year=year, area=area), "days": 0, "final": 0, "finalRows": []})
+                vb["days"] += 1
+                for i, cid in enumerate(ids):
+                    res = by_id[cid]["results"]
+                    semi = cid != wc and res.get("quarterfinal") in PASSING
+                    fin = semi and res.get("semifinal") in PASSING
+                    r = r_of(cid)
+                    qf_total += 1
+                    add(vb, r, semi)
+                    if fin:
+                        vb["final"] += 1
+                        vb["finalRows"].append(r)
+                    add(qf_order[QF_QUARTERS[i * 4 // n]], r, semi)
+                    if i == 0:
+                        add(qf_order["top"], r, semi)
+                    if i == n - 1:
+                        add(qf_order["tori"], r, semi)
+
+    # 合計の確かめ(破れたら数え方が壊れている)
+    if sum(b["n"] for b in sf_pos.values()) + sf_wc["n"] != sf_total:
+        raise SystemExit("[build] round_stats: 準決勝の出番の合計が出場数と合わない")
+    if sum(b["n"] for b in sf_blocks.values()) + sf_wc["n"] != sf_total:
+        raise SystemExit("[build] round_stats: 準決勝のブロックの合計 + ワイルドカードが出場数と合わない")
+    if sum(qf_order[k]["n"] for k in QF_QUARTERS) != qf_total:
+        raise SystemExit("[build] round_stats: 準々決勝の4区分の合計が出場数と合わない")
+    if not qf_order["top"]["n"] == qf_order["tori"]["n"] == qf_days:
+        raise SystemExit("[build] round_stats: 準々決勝のトップバッター・トリの数が日数と合わない")
+    if sum(b["n"] for b in qf_venues.values()) != qf_total:
+        raise SystemExit("[build] round_stats: 準々決勝の会場の合計が出場数と合わない")
+
+    sf_rows = [sf_pos[k] for k in sorted(sf_pos)]
+    blocks = [sf_blocks[k] for k in sorted(sf_blocks)]
+    venues = [qf_venues[k] for k in sorted(qf_venues)]
+    order = [qf_order[k] for k in ("top", *QF_QUARTERS, "tori")]
+    for b in [*sf_rows, sf_wc, *blocks, *venues, *order]:
+        label = f"日程 {b.get('key') or (b.get('year'), b.get('area'))}"
+        named.append((f"{label} 出場", b["n"], b["rows"]))
+        named.append((f"{label} 先へ", b["next"], b["nextRows"]))
+        if "final" in b:
+            named.append((f"{label} 決勝", b["final"], b["finalRows"]))
+    if used["semifinal"]:
+        first = sf_rows[0]
+        print(
+            f"[build] 準決勝の出番順 {used['semifinal'][0]}〜{used['semifinal'][-1]}年: {sf_total}組 / "
+            f"1番手(ワイルドカード以外) {first['next']}/{first['n']} / ワイルドカード {sf_wc['next']}/{sf_wc['n']} / "
+            f"ブロック {' '.join(f'{b['key']} {b['next']}/{b['n']}' for b in blocks)}"
+        )
+    if used["quarterfinal"]:
+        print(
+            f"[build] 準々決勝の出番 {used['quarterfinal'][0]}〜{used['quarterfinal'][-1]}年: {qf_total}組 {qf_days}日 / "
+            + " ".join(f"{b['key']} {b['next']}/{b['n']}" for b in order)
+        )
+    return {
+        "years": used,
+        "semifinalOrder": sf_rows,
+        "semifinalWildcard": sf_wc,
+        "semifinalBlocks": blocks,
+        "quarterfinalVenues": venues,
+        "quarterfinalOrder": order,
     }
 
 
@@ -2774,7 +2927,9 @@ def build():
     stats = build_stats(year_files)
     _write(DATA_DIR / "stats.json", stats)
     # 回戦の到達(初・連続・返り咲き、エントリーNo.)。名前の一覧が多いので stats.json とは分ける
-    round_stats = build_round_stats(year_files, names_by_id)
+    from .official_schedule import load_seasons
+
+    round_stats = build_round_stats(year_files, names_by_id, load_seasons(), wildcards)
     _write(DATA_DIR / "round_stats.json", round_stats)
     # 内訳の進出数と年度別の出場数は数え方(組の同定・「その回戦かそれより先」)が違うが、今は全年一致する。
     # ずれたらアーカイブの表記揺れか結果の抜けなので知らせる(止めない)
