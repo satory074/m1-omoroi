@@ -214,12 +214,52 @@ export interface RankingItem {
   years?: number[]
 }
 
-/** 集計は公式コンビDBの2015年以降(決勝の全期間版は FinalsStats 側) */
+/**
+ * 3回戦・準々決勝・準決勝の通算到達回数と最長連続(「その回戦かそれより先」に進んだ年。合否は問わない)。
+ * 表には回数の上位と連続の上位(どちらも reachTop 位まで・同点込み)を合わせて入れてある
+ */
+export interface ReachRankRow {
+  id: number
+  name: string
+  /** 通算の回数 */
+  value: number
+  /** 最長連続(開かれた大会の並びで数える。2010→2015は続けて数える) */
+  streak: number
+  from: number
+  to: number
+  /** reachKnown の年まで続いている */
+  ongoing: boolean
+  /** 全組の中の回数の順位(同点は同順位) */
+  rank: number
+  /** 全組の中の連続の順位 */
+  streakRank: number
+}
+
+/** 前に進んでから最も間の空いた返り咲き(1組1行) */
+export interface ComebackRow {
+  id: number | null
+  name: string
+  /** 何大会ぶりか(休止の2011〜2014は数えない) */
+  value: number
+  /** 何年ぶりか */
+  span: number
+  from: number
+  to: number
+}
+
+/** 集計は公式コンビDBの2015年以降(決勝の全期間版は FinalsStats 側。返り咲きだけは2001年から) */
 export interface Rankings {
   mostSemifinalFails: RankingItem[]
+  mostThirds: ReachRankRow[]
+  mostQuarterfinals: ReachRankRow[]
   /** 準決勝に進んだ回数(合否は問わない) */
-  mostSemifinals: RankingItem[]
-  mostQuarterfinals: RankingItem[]
+  mostSemifinals: ReachRankRow[]
+  /** 各表の順位の上限(回数順・連続順とも) */
+  reachTop: number
+  /** 回戦ごとに、その回戦へ進む組が出そろった最新の年(継続中の基準) */
+  reachKnown: Partial<Record<'third' | 'quarterfinal' | 'semifinal', number | null>>
+  /** 準決勝の返り咲き(2001年から) */
+  semifinalComebacks: ComebackRow[]
   /** 最新の年がラストイヤー(結成 year − limit 年)の組。year のデータが無ければ null */
   lastYearEntrants: LastYearEntrants | null
 }
@@ -253,6 +293,58 @@ export interface YearStats {
 export interface Stats {
   byYear: YearStats[]
   formationReach: FormationReach
+}
+
+/** round_stats.json の roster の添字の並び(押すと出る名前) */
+export type RoundRosterRows = number[]
+
+/** 初・連続・返り咲きの1年分。各数は *Rows(roster の添字)の件数と同じ */
+export interface ReachBreakdownRow {
+  year: number
+  /** その回戦(かそれより先)に進んだ組数 */
+  n: number
+  first: number
+  again: number
+  back: number
+  firstRows: RoundRosterRows
+  againRows: RoundRosterRows
+  backRows: RoundRosterRows
+}
+
+export type ReachRound = 'quarterfinal' | 'semifinal' | 'final'
+
+export interface EntryNoCell {
+  no: number
+  /** roster の添字 */
+  row: number
+}
+
+export interface EntryQuintile {
+  /** 1 = No. の早い5分の1 */
+  q: number
+  entries: number
+  /** 欠席だけ・結果なしの組 */
+  notPlayed: number
+  reached: Record<ReachRound, number>
+  rows: Record<ReachRound, RoundRosterRows>
+}
+
+/** 記録・統計「大会」タブの回戦の到達(round_stats.json) */
+export interface RoundStats {
+  /** [コンビID(無ければ null), 表示名] */
+  combis: [number | null, string][]
+  /** [年, combis の添字] */
+  roster: [number, number][]
+  /** 回戦ごとに、その回戦へ進む組が出そろった最新の年 */
+  reachKnown: Partial<Record<ReachRound, number | null>>
+  breakdown: Record<ReachRound, { historyFrom: number; rows: ReachBreakdownRow[] }>
+  entryNo: {
+    rows: ({ year: number; entries: number; lastNo: number } & Partial<Record<ReachRound, EntryNoCell>>)[]
+    record: Partial<Record<ReachRound, EntryNoCell & { year: number }>>
+  }
+  entryQuintiles: { years: number[]; rows: EntryQuintile[] }
+  /** 大会の途中の年(王者がまだ決まっていない)。無ければ null */
+  pendingYear: number | null
 }
 
 /** 結成年数(大会年 − 結成年)別の到達数。reached は「その回戦かそれより先」まで進んだ延べ組数 */
@@ -702,6 +794,8 @@ export interface FinalsStats {
   agencyFinalsExcluded: number
   /** 決勝の連続進出(大会連続。休止の2011〜2014は飛ばして数える)。2大会以上 */
   finalStreaks: FinalStreak[]
+  /** 決勝の返り咲き(2001年から)。pendingYear = 決勝進出が決まった組までで数えた進行中の年 */
+  finalComebacks: { rows: ComebackRow[]; pendingYear: number | null }
   /** 隣り合う大会どうしで、前の大会の決勝進出者が次の大会も決勝に来た数 */
   repeatFinalists: { pairs: number; back: number; rows: RosterRows }
   lastYearFinalists: {

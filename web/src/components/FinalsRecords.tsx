@@ -76,6 +76,23 @@ export default function FinalsRecords({ fs }: { fs: FinalsStats }) {
             })}
           />
         </section>
+        <section className="rank-section">
+          <h3 className="section-title">決勝 返り咲き</h3>
+          <p className="section-note">
+            前に決勝へ進んでから、最も間を空けて決勝に戻った組(1組1回)。2011〜2014年は大会が無いので数えません。
+            {fs.finalComebacks.pendingYear != null &&
+              ` ${fs.finalComebacks.pendingYear}年は決勝進出が決まった組まで数えています。`}
+          </p>
+          <RankTable
+            items={sliceWithTies(fs.finalComebacks.rows, SHOWN, (it) => it.value).map((c) => ({
+              id: c.id,
+              name: c.name,
+              value: c.value,
+              detail: `${c.from}→${c.to}年(${c.span}年ぶり)`,
+            }))}
+            unit="大会ぶり"
+          />
+        </section>
       </div>
       <p className="section-note">各ランキング上位{SHOWN}組(同点は全組表示)。</p>
 

@@ -123,19 +123,18 @@ export function listPages(read: ReadData): Page[] {
     )
   }
 
-  // 記録・統計はそのテーマの JSON だけ
-  const statsData: Record<string, { key: Key; file: string } | null> = {
-    '': QUERY.stats,
-    combi: QUERY.rankings,
-    finals: QUERY.finalsStats,
-    judges: QUERY.judgesStats,
-    people: QUERY.peopleStats,
+  // 記録・統計はそのテーマの JSON だけ(大会タブは推移の stats と回戦の到達の round_stats の2つ)
+  const statsData: Record<string, { key: Key; file: string }[]> = {
+    '': [QUERY.stats, QUERY.roundStats],
+    combi: [QUERY.rankings],
+    finals: [QUERY.finalsStats],
+    judges: [QUERY.judgesStats],
+    people: [QUERY.peopleStats],
   }
   const span = finalsSpan(meta)
   for (const s of STATS_SECTIONS) {
-    const q = statsData[s.key]
     const data: [Key, unknown][] = [metaData]
-    if (q) data.push([q.key, read(q.file)])
+    for (const q of statsData[s.key] ?? []) data.push([q.key, read(q.file)])
     pages.push(page(statsPath(s.key), s.title, s.description(span), data, { lazy: 'src/pages/StatsPage.tsx' }))
   }
 
