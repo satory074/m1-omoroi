@@ -24,6 +24,10 @@
 
 公式サーバーは1応答20秒・502/504 が出ることがある(2026-11-05 実績)ので、待ち時間を長めに取って再試行する。
 update-popularity.yml が毎日取り直し、build が data/schedule.json へそのまま出す。
+
+記録・統計(準決勝の出番順・ブロック、準々決勝の会場・出番)用に、準々決勝・準決勝の会場は年ごとにも残す
+(`work/schedule/{年}.json`。今季分は fetch_schedule の最後に、過去の年は公式アーカイブ
+`archive/{年}/schedule/json/` から fetch_schedule_archive で。同じ形)。
 """
 
 import json
@@ -37,8 +41,8 @@ import httpx
 
 from .config import BASE_URL, USER_AGENT, WORK_DIR
 
-# v2: 会場ごとの出場者をID列(出番順)で持つ。v1 は人数だけ
-SOURCE = "m1gp-schedule-v2"
+# v3: 会場ごとにグループ(準決勝の A〜D 等)の列も持つ。v2: 出場者をID列(出番順)で持つ。v1 は人数だけ
+SOURCE = "m1gp-schedule-v3"
 MEETLIST_URL = BASE_URL + "/schedule/json/meetlist.json"
 VENUE_URL = BASE_URL + "/schedule/json/{id}.json"
 SCHEDULE_PAGE_URL = BASE_URL + "/schedule/"
@@ -64,6 +68,12 @@ WAR_ROUNDS = {
     "決勝": "final",
 }
 ROUND_ORDER = list(MEETLIST_ROUNDS.values())
+
+# 年ごとに残す回戦(記録・統計で使う。1回戦は1万組を超えるので残さない)と、公式アーカイブの入口
+SEASON_ROUNDS = ("quarterfinal", "semifinal")
+ARCHIVE_URL = BASE_URL + "/archive/{year}/schedule/json/{name}.json"
+ARCHIVE_PAGE_URL = BASE_URL + "/archive/{year}/schedule/"
+ARCHIVE_INTERVAL = 0.5  # 1秒あたり2件以下
 
 REQUEST_INTERVAL = 0.4  # 2〜4req/s の上限内
 # 開催日からこの日数が過ぎた会場は、前回の work に出場者があれば取り直さない
@@ -132,12 +142,15 @@ def parse_venue(raw: dict, expected_round: str, year: int) -> dict | None:
     m = _PLACE.match(raw.get("place") or "")
     area, place = (m.group(1), m.group(2)) if m else (None, raw.get("place"))
     # 欠席の組は出番に数えない(載ったままにすると、後ろの組の「N組目」が実際の順より1つずつ大きくなる)
-    entrants = [
-        str(e["id"])
+    kept = [
+        e
         for e in raw.get("entrant") or []
         if str(e.get("id", "")).isdigit() and (e.get("result") or "").strip() != "欠席"
     ]
-    return {
+    entrants = [str(e["id"]) for e in kept]
+    # グループ(準決勝の A〜D 等)。出場者と同じ並び。1つも無い会場では持たない
+    groups = [(e.get("group") or "").strip() for e in kept]
+    venue = {
         "id": vid,
         "date": day.isoformat(),
         "wd": WEEKDAYS[day.weekday()],
@@ -148,6 +161,9 @@ def parse_venue(raw: dict, expected_round: str, year: int) -> dict | None:
         "mc": _blank(raw.get("place_mc")),
         "entrants": entrants,
     }
+    if any(groups):
+        venue["groups"] = groups
+    return venue
 
 
 def build_schedule(year: int, venues: dict[str, list[dict]]) -> dict:
@@ -182,8 +198,15 @@ def public_schedule(work: dict) -> tuple[dict, dict[str, dict[str, list[int]]]]:
     """work → (data/schedule.json, {回戦: data/schedule/{回戦}.json})。
     schedule.json は会場の一覧と人数だけ(年度ページがこれの到着を待つので小さく保つ)。
     回戦ファイルは {会場ID: [コンビID…出番順、出せない組は0]}。その回戦を開いたときだけ読まれる。"""
+    # グループは記録・統計だけが使う(年ごとのファイル)ので、年度ページが待つ schedule.json には出さない
     rounds = {
-        rk: [{**v, "entrants": len(v["entrants"]) if isinstance(v.get("entrants"), list) else int(v.get("entrants") or 0)} for v in vs]
+        rk: [
+            {
+                **{k: x for k, x in v.items() if k != "groups"},
+                "entrants": len(v["entrants"]) if isinstance(v.get("entrants"), list) else int(v.get("entrants") or 0),
+            }
+            for v in vs
+        ]
         for rk, vs in work.get("rounds", {}).items()
     }
     head = {k: work[k] for k in ("source", "url", "year", "fetchedAt") if k in work}
@@ -283,7 +306,148 @@ def fetch_schedule(
             days = f"{vs[0]['date'][5:]}〜{vs[-1]['date'][5:]}"
         print(f"[schedule] {year} {rk}: {len(vs)}会場 {total}組 {days}")
     print(f"[schedule] -> {out_path} (取得 {sum(len(vs) for vs in venues.values()) - reused} / 前回分を使用 {reused})")
+    save_season(data, out_path.parent / "schedule")
     return data
+
+
+def save_season(data: dict, out_dir) -> object | None:
+    """日程の準々決勝・準決勝だけを `{out_dir}/{年}.json` に書く(記録・統計用。翌シーズンに schedule.json が
+    入れ替わっても残る)。出場者の載った会場が1つも無ければ書かない。戻り値は書いたパス。"""
+    rounds = {rk: data["rounds"][rk] for rk in SEASON_ROUNDS if rk in data.get("rounds", {})}
+    if not any(v.get("entrants") for vs in rounds.values() for v in vs):
+        return None
+    out = {k: data[k] for k in ("source", "url", "year", "fetchedAt") if k in data}
+    out["rounds"] = rounds
+    path = out_dir / f"{data['year']}.json"
+    try:
+        prev = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        prev = None
+    # 中身が同じなら書かない(取得日だけ変わったファイルを毎日コミットしないため)
+    if isinstance(prev, dict) and prev.get("source") == out.get("source") and prev.get("rounds") == rounds:
+        return path
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"[schedule] -> {path} ({'・'.join(f'{rk} {len(vs)}会場' for rk, vs in rounds.items())})")
+    return path
+
+
+def fetch_schedule_archive(
+    years,
+    client: httpx.Client | None = None,
+    out_dir=None,
+    interval: float = ARCHIVE_INTERVAL,
+    backoff: float = 15.0,
+    force: bool = False,
+) -> list[int]:
+    """公式アーカイブ(2015年以降)から、準々決勝・準決勝の会場を年ごとに `work/schedule/{年}.json` へ。
+
+    既にファイルのある年は force でなければ取りに行かない(終わった年の日程は変わらない)。
+    取得の失敗・読めない会場・準々決勝か準決勝が無い年は、その年を書かずに次の年へ(前のファイルは残る)。
+    戻り値は書いた年。
+    """
+    out_dir = out_dir or WORK_DIR / "schedule"
+    own = client is None
+    client = client or httpx.Client(
+        timeout=TIMEOUT, headers={"User-Agent": USER_AGENT}, follow_redirects=True
+    )
+    get = _Getter(client, interval, backoff)
+    written = []
+    try:
+        for year in years:
+            if (out_dir / f"{year}.json").exists() and not force:
+                print(f"[schedule] {year}: 既にあるので取りに行きません(--force で取り直し)")
+                continue
+            try:
+                meetlist = get.json(ARCHIVE_URL.format(year=year, name="meetlist"))
+                venues: dict[str, list[dict]] = {}
+                for key, rk in MEETLIST_ROUNDS.items():
+                    if rk not in SEASON_ROUNDS:
+                        continue
+                    for v in meetlist.get(key) or []:
+                        if not str(v.get("id", "")).isdigit():
+                            continue
+                        raw = get.json(ARCHIVE_URL.format(year=year, name=v["id"]))
+                        raw["id"] = v["id"]
+                        parsed = parse_venue(raw, rk, year)
+                        if parsed is None:
+                            raise ValueError(f"会場{v['id']}を読めない")
+                        venues.setdefault(rk, []).append(parsed)
+            except (httpx.HTTPError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as e:
+                print(f"[schedule] {year}: 取得に失敗したので書きません: {e}")
+                continue
+            missing = [rk for rk in SEASON_ROUNDS if not any(v["entrants"] for v in venues.get(rk, []))]
+            if missing:
+                print(f"[schedule] {year}: {missing} の出場者が無いので書きません")
+                continue
+            data = build_schedule(year, venues)
+            data["url"] = ARCHIVE_PAGE_URL.format(year=year)
+            if save_season(data, out_dir):
+                written.append(year)
+    finally:
+        if own:
+            client.close()
+    return written
+
+
+def load_seasons(schedule_dir=None) -> dict[int, dict]:
+    """`work/schedule/{年}.json` を全部読む。版の違うもの・読めないものは理由を出して飛ばす。"""
+    schedule_dir = schedule_dir or WORK_DIR / "schedule"
+    out = {}
+    for path in sorted(schedule_dir.glob("*.json")) if schedule_dir.exists() else []:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            print(f"[build] 年ごとの日程 {path.name}: 読めないので使いません({e})")
+            continue
+        if data.get("source") != SOURCE or str(data.get("year")) != path.stem:
+            print(f"[build] 年ごとの日程 {path.name}: 版か年が違うので使いません({data.get('source')} / {data.get('year')})")
+            continue
+        out[int(path.stem)] = data
+    return out
+
+
+def check_season(season: dict, yf: dict, wildcard_id: int | None) -> dict[str, list[str]]:
+    """年ごとの日程(準々決勝・準決勝)を年度ファイルと突き合わせる。戻り値は {回戦: 問題の説明}(問題の無い回戦は空)。
+
+    - 同じ組が2度載っていない
+    - 出場者の集合が、年度ファイルでその回戦に結果のある組(欠席を除く)と同じ
+    - 準決勝のグループは続けて並ぶ(A…A B…B)
+    - ワイルドカードの組が準決勝に居る。2017年からは1番手(公式の進行で固定)
+    """
+    year = season["year"]
+    problems: dict[str, list[str]] = {}
+    for rk in SEASON_ROUNDS:
+        errs: list[str] = []
+        venues = season.get("rounds", {}).get(rk) or []
+        ids = [int(c) for v in venues for c in v["entrants"]]
+        if not ids:
+            errs.append("出場者が無い")
+        dup = sorted({c for c in ids if ids.count(c) > 1})
+        if dup:
+            errs.append(f"2度載っている組 {dup[:5]}")
+        in_year = {
+            e["id"]
+            for e in yf["entries"]
+            if e.get("id") is not None and rk in e["results"] and e["results"][rk] != "absent"
+        }
+        if set(ids) != in_year:
+            errs.append(
+                f"年度ファイルと組が違う(日程だけ {sorted(set(ids) - in_year)[:5]} / 年度だけ {sorted(in_year - set(ids))[:5]})"
+            )
+        if rk == "semifinal" and ids:
+            for v in venues:
+                gs = v.get("groups") or []
+                runs = [g for i, g in enumerate(gs) if i == 0 or gs[i - 1] != g]
+                if len(runs) != len(set(runs)):
+                    errs.append(f"会場{v['id']}のグループが続けて並んでいない {''.join(runs)}")
+            if wildcard_id is not None:
+                if wildcard_id not in ids:
+                    errs.append(f"ワイルドカード {wildcard_id} が居ない")
+                elif year >= 2017 and ids[0] != wildcard_id:
+                    errs.append(f"ワイルドカード {wildcard_id} が1番手でない(1番手 {ids[0]})")
+        problems[rk] = errs
+    return problems
 
 
 def check_against_years(schedule: dict, year_files: dict[int, dict]) -> None:
@@ -344,8 +508,12 @@ __all__ = [
     "build_schedule",
     "check_against_years",
     "check_order_against_videos",
+    "check_season",
     "fetch_schedule",
+    "fetch_schedule_archive",
+    "load_seasons",
     "parse_venue",
     "public_schedule",
     "round_slots",
+    "save_season",
 ]
