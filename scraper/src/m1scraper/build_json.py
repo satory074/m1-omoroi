@@ -233,7 +233,9 @@ def _agency_name(belong: str | None) -> str | None:
 KANSAI_PREFECTURES = {"大阪府", "京都府", "兵庫県", "奈良県", "和歌山県", "滋賀県"}
 
 
-def build_rankings(records: list[dict]) -> dict:
+def build_rankings(records: list[dict], known: dict[str, int | None] | None = None) -> dict:
+    """コンビタブの通算記録(2015年以降)。known = {回戦: その回戦へ進む組が出そろった最新の年}(継続中の判定用。
+    省略時は records の最新の年)。"""
     def top(counter: dict[int, int], names: dict[int, str], n=30):
         ranked = sorted(counter.items(), key=lambda kv: (-kv[1], names.get(kv[0], "")))
         return _top_with_ties(
@@ -249,32 +251,33 @@ def build_rankings(records: list[dict]) -> dict:
 
     names = {r["id"]: r["name"] for r in records}
     semifinal_fails: dict[int, int] = defaultdict(int)
-    semifinal_up: dict[int, int] = defaultdict(int)
-    quarterfinal_up: dict[int, int] = defaultdict(int)
-
     for rec in records:
         for entry in rec["history"].values():
-            res = entry["results"]
-            if res.get("semifinal") in FAILED:
+            if entry["results"].get("semifinal") in FAILED:
                 semifinal_fails[rec["id"]] += 1
-            # 進出は「その年の results にキーがある」(合否は問わない。build_advancers と同じ基準)
-            if "semifinal" in res:
-                semifinal_up[rec["id"]] += 1
-            if "quarterfinal" in res:
-                quarterfinal_up[rec["id"]] += 1
 
-    # 2015年以降は毎年準々決勝があり、準決勝へのシードも無い: 準決勝敗退 ≤ 準決勝進出 ≤ 準々決勝進出
-    for cid in semifinal_up.keys() | semifinal_fails.keys():
-        if not semifinal_fails[cid] <= semifinal_up[cid] <= quarterfinal_up[cid]:
+    # 進出は「その回戦かそれより先に進んだ」(合否は問わない。build_advancers と同じ基準)。
+    # 3回戦の無かった2020年の準々決勝進出者も3回戦に数える(キーの有無で数えると12年連続が切れる)
+    latest = max((int(y) for rec in records for y in rec.get("history", {})), default=None)
+    known = known or dict.fromkeys(("third", "quarterfinal", "semifinal"), latest)
+    reach, count = _reach_rankings(records, known, 30)
+
+    # 2015年以降は毎年準々決勝があり、準決勝へのシードも無い: 準決勝敗退 ≤ 準決勝 ≤ 準々決勝 ≤ 3回戦
+    for cid in count["third"].keys() | semifinal_fails.keys():
+        chain = (semifinal_fails[cid], count["semifinal"].get(cid, 0), count["quarterfinal"].get(cid, 0), count["third"].get(cid, 0))
+        if not chain[0] <= chain[1] <= chain[2] <= chain[3]:
             print(
-                f"[build] rankings整合性警告: {names[cid]}({cid}) 準決勝敗退 {semifinal_fails[cid]} / "
-                f"準決勝 {semifinal_up[cid]} / 準々決勝 {quarterfinal_up[cid]}"
+                f"[build] rankings整合性警告: {names[cid]}({cid}) 準決勝敗退 {chain[0]} / "
+                f"準決勝 {chain[1]} / 準々決勝 {chain[2]} / 3回戦 {chain[3]}"
             )
 
     return {
         "mostSemifinalFails": top(semifinal_fails, names),
-        "mostSemifinals": top(semifinal_up, names),
-        "mostQuarterfinals": top(quarterfinal_up, names),
+        "mostThirds": reach["third"],
+        "mostQuarterfinals": reach["quarterfinal"],
+        "mostSemifinals": reach["semifinal"],
+        "reachTop": 30,
+        "reachKnown": known,
         "lastYearEntrants": _last_year_entrants(records),
     }
 
@@ -428,6 +431,354 @@ def build_stats(year_files: dict[int, dict]) -> dict:
     return {
         "byYear": by_year,
         "formationReach": reach,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 回戦の到達(連続・返り咲き・初/連続/返り咲き・エントリーNo.)
+#
+# 「到達」は _round_level と同じく「その回戦かそれより先のキーがある」(合否は問わない)。
+# 3回戦の無かった2020年の準々決勝進出者(114組)も3回戦に到達したと数える。
+# 大会の並びは開かれた年だけ(休止の2011〜2014を飛ばす)。2010→2015は前後の大会で、B14 と同じ。
+# ---------------------------------------------------------------------------
+
+
+def _reach_known(yf: dict, rk: str) -> bool:
+    """その年、rk へ進む組が出そろったか(王者が決まった年、または1つ前の回戦に出場予定が残っていない)。
+
+    進行中のシーズンの「継続中」や、まだ結果の出ていない回戦を数えないために使う。
+    1回戦には終わった年でも出場予定のまま残る行がある(2025年に24件)ので、1つ前の回戦だけを見る。
+    """
+    if _season_done(yf):
+        return True
+    level = MAIN_ROUNDS.index(rk) + 1
+    if not any(_round_level(e["results"]) >= level for e in yf["entries"]):
+        return False
+    prev = MAIN_ROUNDS[level - 2]
+    return not any(e["results"].get(prev) == "scheduled" for e in yf["entries"])
+
+
+def _ids_by_norm_name(year_files: dict[int, dict]) -> dict[str, set]:
+    ids: dict[str, set] = defaultdict(set)
+    for yf in year_files.values():
+        for e in yf["entries"]:
+            if e.get("id") is not None:
+                ids[_norm_name(e["name"])].add(e["id"])
+    return ids
+
+
+def _reach_sets(
+    year_files: dict[int, dict], rk: str, since: int, names_by_id: dict[int, str]
+) -> dict[int, dict]:
+    """{年: {組のキー: (コンビID|None, 表示名)}}。rk へ進む組が出そろった年(_reach_known)だけ。
+
+    組のキーはコンビID。ID の無いアーカイブ行は、正規化した名前が ID 付きの行の1組だけに当たればその ID、
+    当たらない・複数に当たるなら名前のキー(_make_final_identity と同じく誤った統合より別の組として数える)。
+    アーカイブで同じ年に表記違いで2行ある組(2008年の NON STYLE 等)は同じキーになり1組に数える。
+    表示名は ID があれば公式DBの今の名前(改名を反映)、無ければアーカイブの表記。
+    """
+    ids_by_name = _ids_by_norm_name(year_files)
+    level = MAIN_ROUNDS.index(rk) + 1
+    out: dict[int, dict] = {}
+    for year, yf in sorted(year_files.items()):
+        if year < since or not _reach_known(yf, rk):
+            continue
+        reached: dict = {}
+        for e in yf["entries"]:
+            if _round_level(e["results"]) < level:
+                continue
+            cid = e.get("id")
+            if cid is None:
+                nm = _norm_name(e["name"])
+                known = ids_by_name.get(nm, set())
+                cid = next(iter(known)) if len(known) == 1 else None
+            key = cid if cid is not None else f"name:{_norm_name(e['name'])}"
+            reached.setdefault(key, (cid, names_by_id.get(cid, e["name"]) if cid is not None else e["name"]))
+        out[year] = reached
+    return out
+
+
+def _streak_info(years: list[int], held: list[int], known_year: int | None) -> tuple[int, int, int, bool]:
+    """到達した年(昇順)の最長連続 (長さ, 開始年, 終了年, 継続中か)。連続は開かれた大会(held)の並びで数える。
+
+    同じ長さの区間が複数あれば、known_year(その回戦へ進む組が出そろった最新の年)まで続く区間を優先し、
+    無ければ最初の区間。継続中 = 区間が known_year で終わっている。
+    """
+    pos = {y: i for i, y in enumerate(held)}
+    best = (0, 0, 0)
+    run_start = None
+    prev = None
+    runs = []
+    for y in years:
+        if prev is None or pos[y] != pos[prev] + 1:
+            if prev is not None:
+                runs.append((run_start, prev))
+            run_start = y
+        prev = y
+    if prev is not None:
+        runs.append((run_start, prev))
+    for a, b in runs:
+        length = pos[b] - pos[a] + 1
+        if length > best[0] or (length == best[0] and b == known_year):
+            best = (length, a, b)
+    return best[0], best[1], best[2], best[0] > 0 and best[2] == known_year
+
+
+def _comebacks(sets: dict[int, dict], n: int) -> list[dict]:
+    """前に進んでから最も間の空いた返り咲き。1組につき最長の1回だけ(B14 の連続進出と同じく組単位)。
+
+    value = 何大会ぶりか(開かれた大会の並びで数える。2010→2015は1大会ぶり)、span = 何年ぶりか。
+    2大会以上空いたもの(前の大会に居なかったもの)だけ。並びは大会数→年数の多い順、同じなら新しい返り咲き→名前。
+    """
+    held = sorted(sets)
+    pos = {y: i for i, y in enumerate(held)}
+    seen: dict = defaultdict(list)
+    names: dict = {}
+    for y in held:
+        for key, (cid, name) in sets[y].items():
+            seen[key].append(y)
+            names[key] = (cid, name)
+    rows = []
+    for key, ys in seen.items():
+        best = None
+        for a, b in zip(ys, ys[1:]):
+            gap = pos[b] - pos[a]
+            if gap >= 2 and (best is None or (gap, b - a) > (best[0], best[1])):
+                best = (gap, b - a, a, b)
+        if best:
+            cid, name = names[key]
+            rows.append({"id": cid, "name": name, "value": best[0], "span": best[1], "from": best[2], "to": best[3]})
+    rows.sort(key=lambda r: (-r["value"], -r["span"], -r["to"], r["name"]))
+    return _top_with_ties(rows, n)
+
+
+def _check_final_reach(final_sets: dict[int, dict], all_finals: list[dict]) -> list[str]:
+    """得点表のある年は、年度ファイルの決勝進出の組と得点表の1本目の組が同じか(数と、ID の付いた組)。"""
+    notes = []
+    for finals in all_finals:
+        year = finals["year"]
+        reached = final_sets.get(year)
+        rows = finals.get("firstRound", [])
+        if reached is None:
+            notes.append(f"{year}: 年度ファイルに決勝進出の組が無い")
+            continue
+        if len(reached) != len(rows):
+            notes.append(f"{year}: 年度ファイルの決勝進出 {len(reached)}組 / 得点表 {len(rows)}組")
+        ids = {cid for cid, _ in reached.values() if cid is not None}
+        missing = [r["name"] for r in rows if r.get("combiId") is not None and r["combiId"] not in ids]
+        if missing:
+            notes.append(f"{year}: 得点表にあって年度ファイルの決勝進出に無い組 {missing}")
+    return notes
+
+
+def _reach_rankings(
+    records: list[dict], known: dict[str, int | None], n: int
+) -> tuple[dict[str, list[dict]], dict[str, dict[int, int]]]:
+    """3回戦・準々決勝・準決勝の通算到達回数と最長連続(2015年以降。records の history は公式DBの年だけ)。
+
+    行 = 回数の上位n組(同点込み)と、最長連続の上位n組(同点込み)を合わせたもの。画面で「回数順」「連続順」を
+    切り替えるため。rank / streakRank は全組の中の標準競技順位で、rank ≤ n が回数順の表、streakRank ≤ n が
+    連続順の表に出る。継続中 = known[rk](その回戦へ進む組が出そろった最新の年)まで続いている。
+    戻り値 = (表, {回戦: {コンビID: 回数}}(全組。整合性の確認用))。
+    """
+    held = sorted({int(y) for rec in records for y in rec.get("history", {})})
+    out = {}
+    counts: dict[str, dict[int, int]] = {}
+    for rk in ("third", "quarterfinal", "semifinal"):
+        level = MAIN_ROUNDS.index(rk) + 1
+        rows = []
+        for rec in records:
+            ys = sorted(
+                int(y) for y, h in rec.get("history", {}).items() if _round_level(h.get("results") or {}) >= level
+            )
+            if not ys:
+                continue
+            streak, a, b, ongoing = _streak_info(ys, held, known.get(rk))
+            if streak > len(ys):
+                raise SystemExit(f"[build] rankings: {rec['name']} の {rk} 連続 {streak} が回数 {len(ys)} を超えている")
+            rows.append(
+                {"id": rec["id"], "name": rec["name"], "value": len(ys), "streak": streak, "from": a, "to": b, "ongoing": ongoing}
+            )
+
+        def ranks(key):
+            ordered = sorted(rows, key=lambda r: (-r[key], r["name"]))
+            rank = {}
+            for i, r in enumerate(ordered):
+                rank[id(r)] = i + 1 if i == 0 or ordered[i - 1][key] != r[key] else rank[id(ordered[i - 1])]
+            return ordered, rank
+
+        by_count, count_rank = ranks("value")
+        by_streak, streak_rank = ranks("streak")
+        chosen = {id(r) for r in _top_with_ties(by_count, n)} | {
+            id(r) for r in _top_with_ties(by_streak, n, key=lambda r: r["streak"])
+        }
+        table = []
+        for r in by_count:
+            if id(r) in chosen:
+                table.append({**r, "rank": count_rank[id(r)], "streakRank": streak_rank[id(r)]})
+        # 連続の1位が表に入っていなければ切り方が壊れている
+        top_streak = by_streak[0]["streak"] if by_streak else 0
+        if by_streak and not any(r["streak"] == top_streak for r in table):
+            raise SystemExit(f"[build] rankings: {rk} の最長連続 {top_streak} の組が表に無い")
+        out[rk] = table
+        counts[rk] = {r["id"]: r["value"] for r in rows}
+    return out, counts
+
+
+# 年ごとの「初・連続・返り咲き」の回戦と、過去を数え始める年・行を出し始める年。
+# 準々決勝は旧M-1で唯一準々決勝のあった2010年も過去に含める(ユーザーの決定。2015年の前の大会が2010年)。
+BREAKDOWN_ROUNDS = (("quarterfinal", 2010, 2015), ("semifinal", 2001, 2002), ("final", 2001, 2002))
+# エントリーNo. の記録と早さ別で数える回戦(2015年以降。No. は公式DBの年だけにある)
+ENTRY_NO_ROUNDS = ("quarterfinal", "semifinal", "final")
+
+
+def build_round_stats(year_files: dict[int, dict], names_by_id: dict[int, str]) -> dict:
+    """記録・統計「大会」タブの回戦の到達(data/round_stats.json)。
+
+    stats.json はトップページも読み事前描画にも埋め込むので、名前の一覧の多いこちらは別ファイルにする。
+    名前は combis([コンビID, 表示名])と roster([年, combis の添字])に1度だけ並べ、どの一覧も roster の添字で持つ。
+    """
+    combis: list[list] = []
+    combi_idx: dict = {}
+    roster: list[list[int]] = []
+    roster_idx: dict = {}
+
+    def ref(year: int, key, cid, name) -> int:
+        if key not in combi_idx:
+            combi_idx[key] = len(combis)
+            combis.append([cid, name])
+        rk = (year, key)
+        if rk not in roster_idx:
+            roster_idx[rk] = len(roster)
+            roster.append([year, combi_idx[key]])
+        return roster_idx[rk]
+
+    named: list[tuple[str, int, list]] = []
+    reach_known = {}
+
+    # --- 初・連続・返り咲き ---
+    breakdown = {}
+    for rk, since, rows_from in BREAKDOWN_ROUNDS:
+        sets = _reach_sets(year_files, rk, since, names_by_id)
+        held = sorted(sets)
+        reach_known[rk] = held[-1] if held else None
+        before: set = set()
+        rows = []
+        for i, y in enumerate(held):
+            cur = sets[y]
+            prev = sets[held[i - 1]] if i > 0 else {}
+            if y >= rows_from:
+                groups = {"first": [], "again": [], "back": []}
+                for key in sorted(cur, key=lambda k: cur[k][1]):
+                    g = "first" if key not in before else "again" if key in prev else "back"
+                    groups[g].append(ref(y, key, *cur[key]))
+                n = len(cur)
+                if sum(len(v) for v in groups.values()) != n:
+                    raise SystemExit(f"[build] round_stats: {y}年 {rk} の初・連続・返り咲きの合計が進出数と合わない")
+                row = {"year": y, "n": n}
+                for g, refs in groups.items():
+                    row[g] = len(refs)
+                    row[f"{g}Rows"] = refs
+                    named.append((f"{y}年 {rk} {g}", len(refs), refs))
+                rows.append(row)
+            before |= set(cur)
+        breakdown[rk] = {"historyFrom": since, "rows": rows}
+        if rows:
+            last = rows[-1]
+            print(
+                f"[build] 初・連続・返り咲き {rk}: {rows[0]['year']}〜{last['year']}年 "
+                f"/ {last['year']}年 初{last['first']}・連続{last['again']}・返り咲き{last['back']}"
+            )
+
+    # --- エントリーNo.(最大の No.)と早さ別(その年の No. の順位で5等分) ---
+    db_years = [y for y, yf in sorted(year_files.items()) if yf["source"] == "official-db"]
+    no_rows = []
+    record: dict = {}
+    quint = [
+        {"q": q + 1, "entries": 0, "notPlayed": 0, "reached": dict.fromkeys(ENTRY_NO_ROUNDS, 0),
+         "rows": {rk: [] for rk in ENTRY_NO_ROUNDS}}
+        for q in range(5)
+    ]
+    quint_years = []
+    for y in db_years:
+        yf = year_files[y]
+        entries = [e for e in yf["entries"] if e.get("no") is not None]
+        if len(entries) != len(yf["entries"]):
+            raise SystemExit(f"[build] round_stats: {y}年にエントリーNo. の無い行がある")
+        known = {rk: _reach_known(yf, rk) for rk in ENTRY_NO_ROUNDS}
+        row = {"year": y, "entries": len(entries), "lastNo": max(e["no"] for e in entries)}
+        for rk in ENTRY_NO_ROUNDS:
+            if not known[rk]:
+                continue
+            level = MAIN_ROUNDS.index(rk) + 1
+            reached = [e for e in entries if _round_level(e["results"]) >= level]
+            if not reached:
+                continue
+            top = max(reached, key=lambda e: e["no"])
+            if any(e["no"] > top["no"] for e in reached):
+                raise SystemExit(f"[build] round_stats: {y}年 {rk} の最大エントリーNo. の計算が壊れている")
+            cell = {"no": top["no"], "row": ref(y, top["id"], top["id"], names_by_id.get(top["id"], top["name"]))}
+            row[rk] = cell
+            if rk not in record or top["no"] > record[rk]["no"]:
+                record[rk] = {"year": y, **cell}
+        no_rows.append(row)
+
+        # 早さ別は、準決勝へ進む組が出そろった年だけ(決勝は敗者復活戦の前なら決まった組まで)
+        if not known["semifinal"]:
+            continue
+        quint_years.append(y)
+        ordered = sorted(entries, key=lambda e: (e["no"], e["id"]))
+        n = len(ordered)
+        sizes = [0] * 5
+        for i, e in enumerate(ordered):
+            q = i * 5 // n
+            sizes[q] += 1
+            qt = quint[q]
+            qt["entries"] += 1
+            values = [v for k, v in e["results"].items() if k in MAIN_ROUNDS]
+            if not any(v not in ("absent", "scheduled") for v in values):
+                qt["notPlayed"] += 1
+            level = _round_level(e["results"])
+            for rk in ENTRY_NO_ROUNDS:
+                if known[rk] and level >= MAIN_ROUNDS.index(rk) + 1:
+                    qt["reached"][rk] += 1
+                    qt["rows"][rk].append(ref(y, e["id"], e["id"], names_by_id.get(e["id"], e["name"])))
+        if sum(sizes) != n or max(sizes) - min(sizes) > 1:
+            raise SystemExit(f"[build] round_stats: {y}年の5等分の大きさが {sizes}")
+
+    for qt in quint:
+        r = qt["reached"]
+        if not r["final"] <= r["semifinal"] <= r["quarterfinal"] <= qt["entries"]:
+            raise SystemExit(f"[build] round_stats: 早さ {qt['q']} の到達数の大小が逆 {r} / {qt['entries']}")
+        for rk in ENTRY_NO_ROUNDS:
+            named.append((f"早さ{qt['q']} {rk}", r[rk], qt["rows"][rk]))
+    # 早さ別の各列の合計 = その年々の到達数の合計(内訳・年度ファイルと同じ数え方であることの確認)
+    for rk in ENTRY_NO_ROUNDS:
+        level = MAIN_ROUNDS.index(rk) + 1
+        total = sum(
+            1
+            for y in quint_years
+            if _reach_known(year_files[y], rk)
+            for e in year_files[y]["entries"]
+            if _round_level(e["results"]) >= level
+        )
+        if sum(qt["reached"][rk] for qt in quint) != total:
+            raise SystemExit(f"[build] round_stats: 早さ別の {rk} の合計が年度ファイルの到達数と合わない")
+
+    _check_named_counts("round_stats", named, len(roster))
+    q_line = " / ".join(
+        f"{qt['q']}: {qt['reached']['quarterfinal']}/{qt['entries']}" for qt in quint
+    )
+    print(f"[build] エントリーの早さ別(準々決勝以上/組数) {quint_years[0] if quint_years else '-'}〜: {q_line}")
+    return {
+        "combis": combis,
+        "roster": roster,
+        "reachKnown": reach_known,
+        "breakdown": breakdown,
+        "entryNo": {"rows": no_rows, "record": record},
+        "entryQuintiles": {"years": quint_years, "rows": quint},
+        # 大会の途中の年(決勝は決まった組まで、の注記用)
+        "pendingYear": max((y for y, yf in year_files.items() if not _season_done(yf)), default=None),
     }
 
 
@@ -2337,8 +2688,20 @@ def build():
     print(f"[build] ワイルドカードの勝者 {len(wildcards)}年分に印")
     validate_years(db_years, wildcards)
 
-    # ランキングはアーカイブ統合前に集計(「2015年以降の通算記録」の意味を維持)
-    rankings = build_rankings(records)
+    # ランキングはアーカイブ統合前に集計(「2015年以降の通算記録」の意味を維持)。
+    # 継続中の判定は「その回戦へ進む組が出そろった最新の年」まで続いているか
+    reach_known = {
+        rk: max((y for y, yf in db_years.items() if _reach_known(yf, rk)), default=None)
+        for rk in ("third", "quarterfinal", "semifinal")
+    }
+    rankings = build_rankings(records, reach_known)
+    # 返り咲き(準決勝)は2001年から。年度ファイル(アーカイブ含む)で数える
+    names_by_id = {r["id"]: r["name"] for r in records}
+    rankings["semifinalComebacks"] = _comebacks(_reach_sets(year_files, "semifinal", 2001, names_by_id), 30)
+    print(
+        "[build] 準決勝の返り咲き 上位: "
+        + "・".join(f"{r['name']} {r['value']}大会({r['from']}→{r['to']})" for r in rankings["semifinalComebacks"][:5])
+    )
     # 2001〜2010のアーカイブ参加を該当コンビの history に逆マージ(詳細ページで pre-2015 を表示)
     merged = merge_archive_history(records, year_files)
     print(f"[build] アーカイブ参加を {merged} 行 combi履歴へ統合")
@@ -2408,7 +2771,19 @@ def build():
         _write(DATA_DIR / "combi" / f"{nn}.json", shard)
 
     _write(DATA_DIR / "rankings.json", rankings)
-    _write(DATA_DIR / "stats.json", build_stats(year_files))
+    stats = build_stats(year_files)
+    _write(DATA_DIR / "stats.json", stats)
+    # 回戦の到達(初・連続・返り咲き、エントリーNo.)。名前の一覧が多いので stats.json とは分ける
+    round_stats = build_round_stats(year_files, names_by_id)
+    _write(DATA_DIR / "round_stats.json", round_stats)
+    # 内訳の進出数と年度別の出場数は数え方(組の同定・「その回戦かそれより先」)が違うが、今は全年一致する。
+    # ずれたらアーカイブの表記揺れか結果の抜けなので知らせる(止めない)
+    appeared = {y["year"]: y["byRound"] for y in stats["byYear"]}
+    for rk, bd in round_stats["breakdown"].items():
+        for row in bd["rows"]:
+            n = appeared.get(row["year"], {}).get(rk, {}).get("appeared")
+            if n != row["n"]:
+                print(f"[build] round_stats整合性警告: {row['year']}年 {rk} 内訳の進出 {row['n']}組 / 年度別の出場 {n}組")
 
     pop_path = WORK_DIR / "popularity.json"
     if pop_path.exists():
@@ -2509,16 +2884,20 @@ def build():
     # 決勝データ横断の統計(出番順・順位・偏差値・最終決戦進出・事務所別・連続進出・ラストイヤー・
     # 1人あたり平均点・決勝進出者の顔ぶれの推移)
     if all_finals:
-        _write(
-            DATA_DIR / "finals_stats.json",
-            build_finals_stats(
-                all_finals,
-                records,
-                champions_data,
-                venues=judges_ov.get("venues", {}),
-                finals_dates=finals_dates,
-            ),
+        finals_stats = build_finals_stats(
+            all_finals,
+            records,
+            champions_data,
+            venues=judges_ov.get("venues", {}),
+            finals_dates=finals_dates,
         )
+        # 決勝の返り咲き。得点表がまだ無い年(シーズン中)も決勝進出が決まった組まで数えるので年度ファイルから
+        final_sets = _reach_sets(year_files, "final", 2001, names_by_id)
+        for note in _check_final_reach(final_sets, all_finals):
+            print(f"[build] 決勝の返り咲き整合性警告: {note}")
+        pending = max((y for y in final_sets if not _season_done(year_files[y])), default=None)
+        finals_stats["finalComebacks"] = {"rows": _comebacks(final_sets, 30), "pendingYear": pending}
+        _write(DATA_DIR / "finals_stats.json", finals_stats)
         # 審査員統計(名寄せ・採点傾向と幅・標準化との比較・個人の最高/最低点・最終決戦の投票)
         _write(DATA_DIR / "judges_stats.json", build_judges_stats(all_finals, judges_ov))
 

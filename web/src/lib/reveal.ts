@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 
-import type { FinalsStatsWinner, RosterRows } from './types'
+import type { FinalsStatsWinner, RosterRows, RoundRosterRows, RoundStats } from './types'
 
 // 数字を押すと名前の一覧が開く部品(components/RevealCount.tsx)の状態と、一覧の形
 
@@ -26,6 +26,15 @@ export interface RevealContent {
 /** 名簿(finals_stats / judges_stats の roster)の添字 → 名前の一覧 */
 export function fromRoster(roster: FinalsStatsWinner[], rows: RosterRows | undefined): RevealItem[] {
   return (rows ?? []).map((i) => roster[i])
+}
+
+/** round_stats の roster の添字 → 名前の一覧。withYear なら名前の後ろに(年)を付ける(年をまたぐ一覧用) */
+export function fromRoundRoster(rs: RoundStats, rows: RoundRosterRows, withYear: boolean): RevealItem[] {
+  return rows.map((i) => {
+    const [year, c] = rs.roster[i]
+    const [combiId, name] = rs.combis[c]
+    return withYear ? { name, combiId, year } : { name, combiId }
+  })
 }
 
 export const revealKey = (row: string, col: string) => `${row}::${col}`

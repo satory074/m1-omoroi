@@ -16,6 +16,7 @@ import type {
   Popularity,
   Rankings,
   RoundKey,
+  RoundStats,
   ScheduleFile,
   ScheduleRoundFile,
   Stats,
@@ -48,6 +49,7 @@ const STATIC = { staleTime: Infinity, gcTime: Infinity } as const
 export const QUERY = {
   meta: { key: ['meta'], file: 'meta.json' },
   stats: { key: ['stats'], file: 'stats.json' },
+  roundStats: { key: ['round-stats'], file: 'round_stats.json' },
   champions: { key: ['champions'], file: 'champions.json' },
   rankings: { key: ['rankings'], file: 'rankings.json' },
   finalsStats: { key: ['finals-stats'], file: 'finals_stats.json' },
@@ -199,6 +201,15 @@ export function useRankings() {
 
 export function useStats() {
   return useQuery({ queryKey: QUERY.stats.key, queryFn: () => fetchJson<Stats>(QUERY.stats.file), ...STATIC })
+}
+
+/** 回戦の到達(初・連続・返り咲き、エントリーNo.)。大会タブだけが読む */
+export function useRoundStats() {
+  return useQuery({
+    queryKey: QUERY.roundStats.key,
+    queryFn: () => fetchJsonOrNull<RoundStats>(QUERY.roundStats.file),
+    ...STATIC,
+  })
 }
 
 export function useChampions() {

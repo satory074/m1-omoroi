@@ -18,6 +18,7 @@ import {
 import PageToc from '../components/PageToc'
 import { ErrorState, Loading } from '../components/PageState'
 import RecordsExplorer from '../components/RecordsExplorer'
+import RoundStats from '../components/RoundStats'
 import ScrollNav from '../components/ScrollNav'
 import TournamentStats from '../components/TournamentStats'
 import {
@@ -26,6 +27,7 @@ import {
   useMeta,
   usePeopleStats,
   useRankings,
+  useRoundStats,
   useStats,
 } from '../lib/api'
 import { statsPath } from '../lib/paths'
@@ -63,12 +65,14 @@ function useFinalsSpan() {
 
 function TournamentTab() {
   const q = useStats()
+  const rq = useRoundStats()
   return (
     <>
       <p className="page-lede">
-        エントリー数と回戦ごとの通過の推移。2001〜2010年は公式アーカイブに残っている範囲のみです。2011〜2014年は大会が開かれていません。
+        エントリー数と回戦ごとの通過の推移、準々決勝・準決勝・決勝の顔ぶれ(初進出・連続・返り咲き)とエントリーNo.。2001〜2010年は公式アーカイブに残っている範囲のみです。2011〜2014年は大会が開かれていません。
       </p>
       <Loaded q={q}>{(data) => <TournamentStats data={data} />}</Loaded>
+      <Loaded q={rq}>{(rs) => <RoundStats rs={rs} />}</Loaded>
     </>
   )
 }
@@ -78,7 +82,7 @@ function CombiTab() {
   return (
     <>
       <p className="page-lede">
-        公式コンビ情報(2015年以降)から集計したコンビの通算記録と、今年がラストイヤーの組の現在地です。各ランキングは上位15組で、同点の組はすべて出します。
+        公式コンビ情報(2015年以降)から集計したコンビの通算記録と、今年がラストイヤーの組の現在地です。準決勝の返り咲きだけは公式アーカイブの2001年から数えています。各ランキングは上位15組で、同点の組はすべて出します。
       </p>
       <Loaded q={q}>{(data) => <CombiRecords data={data} />}</Loaded>
     </>
