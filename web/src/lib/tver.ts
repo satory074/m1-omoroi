@@ -40,3 +40,14 @@ export function tverGrowthLabel(item: TverItem): string | null {
   const n = `${sign}${Math.abs(item.d).toLocaleString('ja-JP')}`
   return Math.abs(item.h - 24) >= 2 ? `${n}/${item.h}時間` : n
 }
+
+/**
+ * いいね数の順位(自分より多い組の数 + 1。同数は同じ順位)と、数のある組の数。
+ * ワイルドカードの勝者が TVer の数では何位だったかを注記に出すのに使う。数の無い組は null
+ */
+export function tverRank(t: TverLikes, id: number | null): { rank: number; total: number } | null {
+  const me = tverItem(t, id)
+  if (!me) return null
+  const all = Object.values(t.items)
+  return { rank: all.filter((it) => it.n > me.n).length + 1, total: all.length }
+}

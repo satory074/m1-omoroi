@@ -3,7 +3,8 @@
      結成年数 … 灰色。ラストイヤーは赤の淡い面
      最高戦績 … 3回戦以下=灰色 / 準々決勝・準決勝=黒の縁 / 決勝=赤地 / 優勝=舞台色に金
      優勝経験 … 舞台色に金(最高戦績の「優勝」と同じ意味なので同じ見た目)
-     出番の日 … 白地に灰の縁(公式日程。年度一覧の準々決勝以降) */
+     出番の日 … 白地に灰の縁(公式日程。年度一覧の準々決勝以降)
+     ワイルドカード … 白地に赤の縁と赤の文字(準々決勝の敗退組から投票で準決勝へ) */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -54,6 +55,13 @@
   border-color: var(--c-border);
   color: var(--c-text);
   font-weight: var(--fw-regular);
+}
+
+/* ワイルドカードの勝者(年度一覧の準々決勝・準決勝、勝ち上がりの準決勝進出) */
+.chip-wildcard {
+  background: var(--c-bg);
+  border-color: var(--c-accent);
+  color: var(--c-accent-strong);
 }
 
 /* 未エントリーの区分。「見送り」だけ確度が高いので枠で強める */

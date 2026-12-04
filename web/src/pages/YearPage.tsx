@@ -4,6 +4,7 @@ import { useWindowVirtualizer } from '@tanstack/react-virtual'
 
 import AbsentAdvancers from '../components/AbsentAdvancers'
 import BestChip from '../components/BestChip'
+import WildcardChip from '../components/WildcardChip'
 import CombiLink from '../components/CombiLink'
 import CombiPhoto from '../components/CombiPhoto'
 import FormedChip from '../components/FormedChip'
@@ -54,6 +55,7 @@ import {
   tverEpisodeUrl,
   tverGrowthLabel,
   tverItem,
+  tverRank,
 } from '../lib/tver'
 import type {
   OfficialPlaylist,
@@ -241,6 +243,8 @@ function Row({
         </CombiLink>
         <FormedChip year={year} formed={e.formed} />
         <BestChip level={e.best} until={year} />
+        {/* ワイルドカードは準々決勝→準決勝の話なので、その2つの回戦の一覧だけに出す */}
+        {e.wildcard && (round === 'quarterfinal' || round === 'semifinal') && <WildcardChip />}
         {slot && (
           <span className="chip chip-venue">
             <span className="sr-only">出番 </span>
@@ -297,13 +301,23 @@ function Row({
   )
 }
 
-/** TVer いいね順のときの注記。数字が審査の票数ではないこと・出典・時点を一覧の上に出す */
-function TverNote({ tver }: { tver: TverLikes }) {
+/**
+ * TVer いいね順のときの注記。数字が審査の票数ではないこと・出典・時点を一覧の上に出す。
+ * 締切後に勝者(年度ファイルの wildcard)が分かれば、その組が TVer の数では何位だったかを先頭に出す
+ */
+function TverNote({ tver, winner }: { tver: TverLikes; winner: YearEntry | undefined }) {
   const closed = tverClosed(tver)
   // 取り始めて24時間は伸びが無いので、無いうちは「小さい数字」の説明を出さない
   const growth = !closed && Object.values(tver.items).some((it) => it.d != null)
+  const rank = closed && winner ? tverRank(tver, winner.id) : null
   return (
     <p className="tver-note">
+      {closed && winner && (
+        <>
+          ワイルドカードの勝者は<strong>{winner.name}</strong>
+          {rank && `(TVer いいね ${rank.rank}位/${rank.total}組)`}。
+        </>
+      )}
       {closed
         ? `TVer のいいね数(締切後 ${formatTverAt(tver.at)} に取得した最終値)。`
         : `TVer のいいね数(${formatTverAt(tver.at)} 時点。投票期間中は1時間ごとに更新${growth ? '、小さい数字は24時間の伸び' : ''})。`}
@@ -933,7 +947,7 @@ export default function YearPage() {
               </button>
               {hasSlots && <VenueSelect venues={venues} value={venueId} today={today} onChange={setVenue} />}
             </div>
-            {showTver && tver && <TverNote tver={tver} />}
+            {showTver && tver && <TverNote tver={tver} winner={yearFile.entries.find((e) => e.wildcard)} />}
             {/* 動画データの到着前から高さを確保して、一覧の位置がずれないようにする */}
             <div className="round-videos-slot">
               {official !== undefined && (

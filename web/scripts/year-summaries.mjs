@@ -40,7 +40,8 @@ for (const file of readdirSync(dir).filter((f) => /^\d{4}\.json$/.test(f))) {
       // アーカイブには同じ組が全半角違いで2行ある年がある。同じ ID は1回だけ
       if (e.id != null && seen.has(e.id)) continue
       if (e.id != null) seen.add(e.id)
-      combis.push({ id: e.id ?? null, name: e.name })
+      // ワイルドカード(準々決勝の敗退組から投票で準決勝へ)の勝者は、準決勝進出の名前に印を付ける
+      combis.push({ id: e.id ?? null, name: e.name, ...(round === 'semifinal' && e.wildcard ? { wildcard: true } : {}) })
     }
     return { round, combis }
   }).filter((g) => g.combis.length > 0)

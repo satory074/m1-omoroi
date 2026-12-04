@@ -69,6 +69,8 @@ export default function CombiPage() {
   // 表に実際に出てくる結果だけを凡例に出す
   const used = new Set<ResultKey>()
   for (const y of years) for (const r of Object.values(combi.history[String(y)].results)) if (r) used.add(r)
+  // ワイルドカードで準決勝に出た年(古い順)。公式の記録では準々決勝が「通過」に書き換わっている年が多い
+  const wildcardYears = years.filter((y) => combi.history[String(y)].wildcard).sort((a, b) => a - b)
 
   return (
     <div className="combi-page">
@@ -139,6 +141,14 @@ export default function CombiPage() {
           年を押すと、その年の一覧でこのコンビの行へ移ります。決勝の記号からは、その年の得点表へ移れます。
           {combi.legacy &&
             ' 2001〜2010年は公式アーカイブに基づく記録で、1回戦で敗退した年は記録が残っていないため載っていません。'}
+          {/* 表の中に置かないのは、狭い画面の年の列(5.5em)だと「ワイルドカード」のチップが途中で折れるため */}
+          {wildcardYears.length > 0 && (
+            <>
+              {' '}
+              {wildcardYears.map((y) => `${y}年`).join('・')}は
+              <strong>ワイルドカード</strong>(準々決勝で敗退した組から投票で準決勝へ進む枠)で準決勝に出ています。
+            </>
+          )}
         </p>
         <TableRegion caption={`${combi.name}の出場年ごとの結果(新しい順)`} captionHidden className="history-table">
           <thead>

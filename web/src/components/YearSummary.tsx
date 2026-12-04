@@ -1,6 +1,7 @@
 import { ROUND_LABEL } from '../lib/rounds'
 import type { YearSummary as Summary } from '../lib/types'
 import CombiLink from './CombiLink'
+import WildcardChip from './WildcardChip'
 
 const fmt = (n: number) => n.toLocaleString('ja-JP')
 
@@ -30,6 +31,7 @@ export default function YearSummary({ summary }: { summary: Summary }) {
                     {g.combis.map((c) => (
                       <li key={c.id ?? c.name}>
                         <CombiLink id={c.id}>{c.name}</CombiLink>
+                        {c.wildcard && <> <WildcardChip /></>}
                       </li>
                     ))}
                   </ul>
