@@ -1,4 +1,12 @@
-from m1scraper.build_json import _top_with_ties, build_finals_stats, build_rankings, build_stats
+from m1scraper.build_json import (
+    _comebacks,
+    _reach_sets,
+    _streak_info,
+    _top_with_ties,
+    build_finals_stats,
+    build_rankings,
+    build_stats,
+)
 
 
 def test_top_with_ties_extends_boundary():
@@ -510,3 +518,69 @@ def test_formation_reach_counts_later_rounds_and_is_monotone():
     for r in fr["rows"]:
         R = r["reached"]
         assert R["final"] <= R["semifinal"] <= R["quarterfinal"] <= R["third"] <= r["entries"]
+
+
+# --- 回戦の到達: 連続・返り咲き(build_rankings / _reach_sets / _comebacks) ---
+
+
+def _year(entries, done=True):
+    """年度ファイル1年分。done なら王者の行を足して「終わった大会」にする"""
+    rows = [dict(e) for e in entries]
+    if done:
+        rows.append({"id": 999, "name": "王者", "results": {"semifinal": "pass", "final": "champion"}})
+    return {"source": "official-archive", "entries": rows}
+
+
+def test_comeback_counts_tournaments_across_the_hiatus():
+    """休止(2011〜2014)をまたぐ2010→2015は1大会ぶり(=連続)。返り咲きは大会数と年数の両方を返す"""
+    sf = {"semifinal": "fail"}
+    year_files = {
+        2009: _year([{"id": 1, "name": "X", "results": sf}]),
+        2010: _year([{"id": 2, "name": "Y", "results": sf}]),
+        2015: _year([{"id": 2, "name": "Y", "results": sf}]),
+        2016: _year([{"id": 1, "name": "X", "results": sf}]),
+    }
+    sets = _reach_sets(year_files, "semifinal", 2001, {})
+    rows = {r["name"]: r for r in _comebacks(sets, 30)}
+    assert "Y" not in rows  # 2010→2015 は前の大会にも居た(返り咲きではない)
+    assert (rows["X"]["value"], rows["X"]["span"], rows["X"]["from"], rows["X"]["to"]) == (3, 7, 2009, 2016)
+    held = sorted(sets)
+    assert _streak_info([2010, 2015], held, 2016)[:3] == (2, 2010, 2015)
+
+
+def test_reach_merges_archive_duplicates_and_counts_skipped_rounds():
+    """アーカイブで表記違いの2行は1組。3回戦の無かった2020年の準々決勝進出も3回戦に数える"""
+    year_files = {
+        2008: _year(
+            [
+                {"id": 5, "name": "NON STYLE", "results": {"semifinal": "pass", "final": "champion"}},
+                {"id": None, "name": "ＮＯＮ ＳＴＹＬＥ", "results": {"semifinal": "fail_inferred"}},
+            ],
+            done=False,
+        )
+    }
+    assert list(_reach_sets(year_files, "semifinal", 2001, {5: "NON STYLE"})[2008]) == [5]
+
+    records = [
+        {"id": 1, "name": "A", "history": {
+            "2019": {"results": {"third": "pass", "quarterfinal": "fail"}},
+            "2020": {"results": {"quarterfinal": "fail"}},  # 2020年は準々決勝から
+            "2021": {"results": {"third": "fail"}},
+        }},
+    ]
+    row = build_rankings(records)["mostThirds"][0]
+    assert (row["value"], row["streak"], row["ongoing"]) == (3, 3, True)
+
+
+def test_reach_rankings_keep_streak_leaders_outside_count_top():
+    """連続 ≤ 回数。回数の上位30組に入らない組も、連続の上位なら表に入る(連続順の表に出すため)"""
+    def rec(i, years):
+        return {"id": i, "name": f"c{i:02d}", "history": {str(y): {"results": {"semifinal": "fail"}} for y in years}}
+
+    records = [rec(i, (2015, 2017, 2019)) for i in range(31)]  # 3回・連続1年
+    records.append(rec(100, (2015, 2016)))  # 2回・2年連続
+    records.append(rec(101, (2018,)))  # 2018年も大会として並べるため
+    table = build_rankings(records)["mostSemifinals"]
+    assert all(r["streak"] <= r["value"] for r in table)
+    z = next(r for r in table if r["id"] == 100)
+    assert (z["rank"], z["streakRank"], z["from"], z["to"]) == (32, 1, 2015, 2016)
