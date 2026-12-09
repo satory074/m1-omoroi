@@ -5,6 +5,7 @@ from m1scraper.build_json import (
     _top_with_ties,
     build_finals_stats,
     build_rankings,
+    build_round_stats,
     build_stats,
 )
 
@@ -584,3 +585,33 @@ def test_reach_rankings_keep_streak_leaders_outside_count_top():
     assert all(r["streak"] <= r["value"] for r in table)
     z = next(r for r in table if r["id"] == 100)
     assert (z["rank"], z["streakRank"], z["from"], z["to"]) == (32, 1, 2015, 2016)
+
+
+def test_schedule_stats_keep_wildcard_out_of_judged_counts():
+    """ワイルドカードの勝者は準決勝の出番・ブロックの行に入れず別の行。準々決勝で「通過」に書き換えられていても
+    準決勝進出(審査で選ばれた組)には数えない。出番は日程の並び(1番手=ワイルドカード)"""
+    entries = [
+        {"id": 1, "name": "WC", "results": {"quarterfinal": "pass", "semifinal": "fail"}},
+        {"id": 2, "name": "B", "results": {"quarterfinal": "pass", "semifinal": "pass", "final": "champion"}},
+        {"id": 3, "name": "C", "results": {"quarterfinal": "pass", "semifinal": "fail"}},
+        {"id": 4, "name": "D", "results": {"quarterfinal": "fail"}},
+    ]
+    year_files = {2023: {"source": "official-archive", "entries": entries}}
+    seasons = {
+        2023: {
+            "year": 2023,
+            "rounds": {
+                "quarterfinal": [{"id": "10", "area": "大阪", "entrants": ["1", "2", "3", "4"]}],
+                "semifinal": [{"id": "11", "entrants": ["1", "2", "3"], "groups": ["A", "A", "B"]}],
+            },
+        }
+    }
+    sch = build_round_stats(year_files, {}, seasons, {2023: 1})["schedule"]
+    assert (sch["semifinalWildcard"]["n"], sch["semifinalWildcard"]["next"]) == (1, 0)
+    assert [(b["key"], b["n"], b["next"]) for b in sch["semifinalOrder"]] == [("2", 1, 1), ("3", 1, 0)]
+    assert [(b["key"], b["n"], b["next"]) for b in sch["semifinalBlocks"]] == [("A", 1, 1), ("B", 1, 0)]
+    venue = sch["quarterfinalVenues"][0]
+    assert (venue["area"], venue["n"], venue["next"], venue["final"]) == ("大阪", 4, 2, 1)
+    order = {b["key"]: (b["n"], b["next"]) for b in sch["quarterfinalOrder"]}
+    assert order["top"] == (1, 0) and order["tori"] == (1, 0)
+    assert sum(order[k][0] for k in ("q1", "q2", "q3", "q4")) == 4

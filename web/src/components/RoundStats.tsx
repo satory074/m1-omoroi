@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useMeta } from '../lib/api'
-import { finalsPath, yearPath } from '../lib/paths'
-import { fromRoundRoster, useReveal, type RevealItem } from '../lib/reveal'
+import { yearPath } from '../lib/paths'
+import { fromRoundRoster, useReveal } from '../lib/reveal'
+import { useRoundYearTo } from '../lib/roundLinks'
 import { ROUND_LABEL } from '../lib/rounds'
 import type { EntryNoCell, ReachRound, RoundStats } from '../lib/types'
 import CombiLink from './CombiLink'
 import HistoryTable from './HistoryTable'
 import { RevealButton, RevealRow } from './RevealCount'
+import ScheduleStats from './ScheduleStats'
 import Segmented from './Segmented'
 
 // 記録・統計「大会」タブの回戦の到達(round_stats.json)。名前は combis と roster に1度だけ並び、どの一覧もその添字で持つ
@@ -17,17 +18,6 @@ const ROUNDS: readonly ReachRound[] = ['quarterfinal', 'semifinal', 'final']
 
 const percent = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : '—')
 
-/** 名前の後ろの(年)のリンク先: 準々決勝・準決勝はその年の一覧のその組、決勝は得点表があれば決勝ページ */
-function useYearTo(rk: ReachRound) {
-  const { data: meta } = useMeta()
-  const finals = new Set(meta?.finalsYears ?? [])
-  return (it: RevealItem) => {
-    const year = it.year as number
-    if (rk === 'final' && finals.has(year)) return finalsPath(year)
-    return yearPath(year, `?round=${rk}${it.combiId != null ? `&focus=${it.combiId}` : ''}`)
-  }
-}
-
 export default function RoundStats({ rs }: { rs: RoundStats }) {
   return (
     <>
@@ -35,6 +25,7 @@ export default function RoundStats({ rs }: { rs: RoundStats }) {
       <ReachBreakdownSection rs={rs} />
       <EntryNoSection rs={rs} />
       <EntryQuintileSection rs={rs} />
+      <ScheduleStats rs={rs} />
     </>
   )
 }
@@ -225,9 +216,9 @@ function EntryQuintileSection({ rs }: { rs: RoundStats }) {
   const reveal = useReveal()
   const { years, rows } = rs.entryQuintiles
   const yearTo = {
-    quarterfinal: useYearTo('quarterfinal'),
-    semifinal: useYearTo('semifinal'),
-    final: useYearTo('final'),
+    quarterfinal: useRoundYearTo('quarterfinal'),
+    semifinal: useRoundYearTo('semifinal'),
+    final: useRoundYearTo('final'),
   }
   if (years.length === 0) return null
   const span = `${years[0]}〜${years[years.length - 1]}年`

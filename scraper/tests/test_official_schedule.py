@@ -12,9 +12,11 @@ import httpx
 import pytest
 
 from m1scraper.official_schedule import (
+    ARCHIVE_URL,
     MEETLIST_URL,
     VENUE_URL,
     fetch_schedule,
+    fetch_schedule_archive,
     public_schedule,
     round_slots,
 )
@@ -166,3 +168,49 @@ def test_keeps_previous_file_when_fetch_is_incomplete(tmp_path, meetlist, fail):
         with pytest.raises(SystemExit):
             fetch_schedule(client=client, out_path=out, interval=0, backoff=0, today=TODAY)
     assert out.read_text(encoding="utf-8") == '{"previous": true}'
+
+
+def test_archive_reads_only_quarter_and_semi_keeps_groups_and_skips_failed_year(tmp_path):
+    """公式アーカイブは準々決勝・準決勝の会場だけを取る(3回戦・決勝は取りに行かない)。グループは出場者と同じ並びで残す。
+    1会場でも取れない年は書かず、前のファイルを残して次の年へ進む"""
+
+    def semi(year):
+        body = _venue("準決勝", f"{year}1207", "[東京] NEW PIER HALL", [646, 7454, 12335], week="木")
+        for e, g in zip(body["entrant"], "AAB"):
+            e["group"] = g
+        return body
+
+    pages = {}
+    for year, base in ((2023, 600), (2024, 700)):
+        pages[ARCHIVE_URL.format(year=year, name="meetlist")] = {
+            "3": [_meet(str(base + 1), "")],
+            "4": [_meet(str(base + 2), "")],
+            "5": [_meet(str(base + 3), "")],
+            "7": [_meet(str(base + 4), "")],
+        }
+        pages[ARCHIVE_URL.format(year=year, name=base + 2)] = _venue(
+            "準々決勝", f"{year}1120", "[大阪] なんばグランド花月", [646, 7454, 12335, 99]
+        )
+        pages[ARCHIVE_URL.format(year=year, name=base + 3)] = semi(year) if year == 2023 else None
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url not in pages:
+            raise AssertionError(f"取りに行くはずのないURL: {url}")
+        return httpx.Response(404) if pages[url] is None else httpx.Response(200, json=pages[url])
+
+    out_dir = tmp_path / "schedule"
+    out_dir.mkdir()
+    (out_dir / "2024.json").write_text('{"previous": true}', encoding="utf-8")
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        written = fetch_schedule_archive([2023, 2024], client=client, out_dir=out_dir, interval=0, backoff=0, force=True)
+    assert written == [2023]
+    assert (out_dir / "2024.json").read_text(encoding="utf-8") == '{"previous": true}'
+    data = json.loads((out_dir / "2023.json").read_text(encoding="utf-8"))
+    assert set(data["rounds"]) == {"quarterfinal", "semifinal"}
+    sf = data["rounds"]["semifinal"][0]
+    assert (sf["entrants"], sf["groups"]) == (["646", "7454", "12335"], ["A", "A", "B"])
+    # 準々決勝はグループが無いので持たない。配信の schedule.json にはグループを出さない
+    assert "groups" not in data["rounds"]["quarterfinal"][0]
+    head, _ = public_schedule(data)
+    assert "groups" not in head["rounds"]["semifinal"][0]

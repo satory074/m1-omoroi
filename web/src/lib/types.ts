@@ -343,8 +343,47 @@ export interface RoundStats {
     record: Partial<Record<ReachRound, EntryNoCell & { year: number }>>
   }
   entryQuintiles: { years: number[]; rows: EntryQuintile[] }
+  /** 準決勝の出番順・ブロック、準々決勝の会場・出番(公式の日程から) */
+  schedule: ScheduleStats
   /** 大会の途中の年(王者がまだ決まっていない)。無ければ null */
   pendingYear: number | null
+}
+
+/** 出番・会場ごとの集計の1行。next = その先へ審査で選ばれた組(準決勝なら決勝進出、準々決勝なら準決勝進出) */
+export interface ScheduleBucket {
+  key: string
+  n: number
+  next: number
+  rows: RoundRosterRows
+  nextRows: RoundRosterRows
+}
+
+export interface QuarterfinalVenueRow {
+  year: number
+  /** 大阪・東京 */
+  area: string
+  /** その年にその地域で開かれた日数 */
+  days: number
+  n: number
+  next: number
+  rows: RoundRosterRows
+  nextRows: RoundRosterRows
+  /** 準々決勝の通過から決勝まで進んだ組 */
+  final: number
+  finalRows: RoundRosterRows
+}
+
+export interface ScheduleStats {
+  /** 使えた年(年度ファイルと組が合った年) */
+  years: { semifinal: number[]; quarterfinal: number[] }
+  /** key = 実際の出番(1始まり)。ワイルドカードの勝者は入れない */
+  semifinalOrder: ScheduleBucket[]
+  semifinalWildcard: ScheduleBucket
+  /** key = グループ(A〜) */
+  semifinalBlocks: ScheduleBucket[]
+  quarterfinalVenues: QuarterfinalVenueRow[]
+  /** key = top(トップバッター)・q1〜q4(1日の出番を4等分)・tori(その日の最後) */
+  quarterfinalOrder: ScheduleBucket[]
 }
 
 /** 結成年数(大会年 − 結成年)別の到達数。reached は「その回戦かそれより先」まで進んだ延べ組数 */

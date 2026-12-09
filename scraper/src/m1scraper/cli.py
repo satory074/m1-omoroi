@@ -6,6 +6,7 @@
 import argparse
 import json
 import sys
+from datetime import datetime
 
 from .config import CACHE_DIR, COMBI_DETAIL_URL, WORK_DIR
 from .http import Fetcher, decode_html
@@ -176,8 +177,14 @@ def cmd_fetch_official_videos(args):
 
 
 def cmd_fetch_schedule(args):
-    from .official_schedule import fetch_schedule
+    from .official_schedule import fetch_schedule, fetch_schedule_archive
 
+    if args.archive:
+        # 公式アーカイブは2015年から。今の年(シーズン中)はアーカイブが無いので fetch_schedule が残す
+        years = [args.year] if args.year else list(range(2015, datetime.now().year))
+        written = fetch_schedule_archive(years, force=args.force)
+        print(f"[schedule] アーカイブ: 書いた年 {written}")
+        return
     fetch_schedule()
 
 
@@ -245,8 +252,16 @@ def main():
 
     p = sub.add_parser(
         "fetch-schedule",
-        help="M-1公式サイトの1回戦〜決勝の日程(会場・日時・出番順の出場者)を取得 → work/schedule.json",
+        help="M-1公式サイトの1回戦〜決勝の日程(会場・日時・出番順の出場者)を取得 → work/schedule.json"
+        "(準々決勝・準決勝は work/schedule/{年}.json にも)",
     )
+    p.add_argument(
+        "--archive",
+        action="store_true",
+        help="過去の年の準々決勝・準決勝を公式アーカイブから取る → work/schedule/{年}.json",
+    )
+    p.add_argument("--year", type=int, help="--archive で取る年(省略時は2015年〜去年)")
+    p.add_argument("--force", action="store_true", help="--archive で既にある年も取り直す")
     p.set_defaults(func=cmd_fetch_schedule)
 
     p = sub.add_parser(
