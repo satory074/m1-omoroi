@@ -1,4 +1,4 @@
-from m1scraper.build_json import build_judges_stats
+from m1scraper.build_json import attach_announced_judges, build_judges_stats, upcoming_judges
 
 OV = {
     "venues": {"2001": ["大阪", "札幌", "福岡"]},
@@ -263,3 +263,30 @@ def test_each_judge_vote_is_the_final_row_listing_them():
     assert all(j["vote"] is None for j in by_year[2021])
     matsu = next(j for j in by_year[2020] if j["name"] == "松本")
     assert matsu["maxCombis"] == [{"name": "A", "combiId": 1, "rank": 2}]
+
+
+def test_announced_judges_only_before_the_final():
+    """発表済みの審査員は、その年の得点表が入るまでだけ出る。回数は得点表のある年の担当年数 + 1"""
+    row = [{"name": "A", "combiId": 1, "scores": [90, 80], "total": 170}]
+    y2024 = _finals(2024, ["松本", "巨人"], row)
+    announced = {"2025": {"final": ["松本人志", "オール巨人"], "playoff": ["X（コンビ）"]}}
+
+    s = build_judges_stats([y2024], OV)
+    up = upcoming_judges(announced, s, OV)
+    assert up["year"] == 2025
+    assert [(j["name"], j["nth"]) for j in up["final"]] == [("松本人志", 2), ("オール巨人", 2)]
+    assert up["samePrev"] is True
+
+    # 2025年の得点表が入ったら消える
+    s = build_judges_stats([y2024, _finals(2025, ["松本", "巨人"], row)], OV)
+    assert upcoming_judges(announced, s, OV) is None
+
+    # 日程はそのシーズンの年の決勝・敗者復活戦だけに足す
+    head = {"year": 2025, "rounds": {"final": [{"id": "1"}], "playoff": [{"id": "2"}], "semifinal": [{"id": "3"}]}}
+    attach_announced_judges(head, announced)
+    assert head["rounds"]["final"][0]["judges"] == ["松本人志", "オール巨人"]
+    assert head["rounds"]["playoff"][0]["judges"] == ["X（コンビ）"]
+    assert "judges" not in head["rounds"]["semifinal"][0]
+    other = {"year": 2024, "rounds": {"final": [{"id": "1"}]}}
+    attach_announced_judges(other, announced)
+    assert "judges" not in other["rounds"]["final"][0]

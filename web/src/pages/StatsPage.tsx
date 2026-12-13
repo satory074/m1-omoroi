@@ -13,6 +13,7 @@ import {
   JudgeScoreExtremesSection,
   JudgeSplitSection,
   JudgeStandardizedSection,
+  JudgeUpcomingSection,
   JudgesYearlySection,
 } from '../components/JudgesRecords'
 import PageToc from '../components/PageToc'
@@ -118,6 +119,7 @@ function JudgesTab() {
       <Loaded q={q}>
         {(js) => (
           <>
+            <JudgeUpcomingSection js={js} />
             <JudgeCareerSection js={js} />
             <JudgesYearlySection js={js} />
             <JudgePicksSection js={js} />

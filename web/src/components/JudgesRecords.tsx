@@ -25,6 +25,47 @@ function compressYears(years: number[]): string {
   return runs.join('・')
 }
 
+/**
+ * 得点表がまだ無い年(決勝の前)の、発表済みの決勝の審査員。通算記録の前に出し、決勝が終わって得点表が入れば消える。
+ * 名前を押すと下の「審査員ごとの推し」がその人に切り替わる(?judge= と、その見出しへの #judge-picks)
+ */
+export function JudgeUpcomingSection({ js }: { js: JudgesStats }) {
+  const [params] = useSearchParams()
+  const u = js.upcoming
+  if (!u) return null
+  // 推しの表は通算記録に居る人(得点表のある年に審査した人)だけ選べる。初めての審査員は文字だけ
+  const known = new Set(js.career.map((c) => c.name))
+  const picksOf = (name: string) => {
+    const p = new URLSearchParams(params)
+    p.set('judge', name)
+    return { search: `?${p}`, hash: 'judge-picks' }
+  }
+  return (
+    <>
+      <h2 className="section-title">{u.year}年 決勝の審査員</h2>
+      <p className="section-note">
+        {u.year}年の決勝の審査員として発表された{u.final.length}人です
+        {u.samePrev && u.prevYear != null ? `(${u.prevYear}年と同じ顔ぶれ)` : ''}。
+        「N回目」は、その人が決勝を審査するのが何回目か(このサイトにある決勝の得点表から数えています)。
+        名前を押すと、下の「審査員ごとの推し」にその人の年ごとの自己最高点と最終決戦の票が出ます。
+      </p>
+      <ul className="upcoming-judges">
+        {u.final.map((j) => (
+          <li key={j.name}>
+            {known.has(j.name) ? <Link to={picksOf(j.name)}>{j.name}</Link> : j.name}
+            <span className="upcoming-nth">{j.nth === 1 ? '初' : `${j.nth}回目`}</span>
+          </li>
+        ))}
+      </ul>
+      {u.playoff.length > 0 && (
+        <p className="section-note">
+          同じ日の敗者復活戦の審査員は、{u.playoff.join('・')}の{u.playoff.length}人です(敗者復活戦の審査はこのサイトの記録に入っていません)。
+        </p>
+      )}
+    </>
+  )
+}
+
 /** 審査員の通算記録(記録・統計の「審査員」タブ) */
 export function JudgeCareerSection({ js }: { js: JudgesStats }) {
   const reveal = useReveal()
@@ -282,7 +323,10 @@ export function JudgePicksSection({ js }: { js: JudgesStats }) {
     .flatMap((y) => y.judges.filter((j) => j.canonical === judge).map((j) => ({ year: y.year, j })))
   return (
     <>
-      <h2 className="section-title">審査員ごとの推し(1本目の最高点と最終決戦の票)</h2>
+      {/* id は先頭の「決勝の審査員」の名前から飛んでくる先(目次の自動の id より先に付けておく) */}
+      <h2 className="section-title" id="judge-picks">
+        審査員ごとの推し(1本目の最高点と最終決戦の票)
+      </h2>
       <p className="section-note">
         その審査員が1本目で一番高い点を付けた組(同点は全組)と、最終決戦で票を入れた組。
         「合計N位」はその組の1本目の合計点の順位で、1位ならほかの審査員も高く付けた組、下の順位ならその審査員が特に推した組です。

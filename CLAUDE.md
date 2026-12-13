@@ -95,5 +95,6 @@ npm run seo-check   # build の後に: 事前描画した HTML の不変条件(d
   - `popularity.json` — 注目度の手動除外(コンビID→{note, excludeChannels[], excludeIds[], excludeMembers[]})。自動ルールで判別できない一般語のコンビ名・同姓同名のメンバー名向け。変更後は `rescore-popularity` で再集計
   - `official_videos.json` — 公式YouTube動画のコンビ紐付けの手動補正。`byVideo`(動画ID→{動画上の名前: コンビID}。同名コンビの判別用で、出典は公式会場JSON `/schedule/json/{会場id}.json` の entrant id)、`byName`(年→{名前: ID}。YouTube側の誤字用)。指定先がその年・その回戦の出場組でなければ採用しない
   - `wildcard.json` — ワイルドカードの勝者(年→{id, name=その年の名前, source})。2015〜2026年分。公式DBが勝者の準々決勝を「通過」に書き換えるため手で持つ。新シーズンは勝者が決まったら1年分を足す
+  - `announced_judges.json` — 決勝の得点表が出る前に発表された審査員(年 → `final`=judges.json の正規名・`playoff`=敗者復活戦は発表どおりの表記・`source`)。公式の会場JSONには審査員が無いので手で書く。build が `data/schedule.json` の決勝・敗者復活戦の会場(その年のシーズンのみ)に `judges` を足し、年度ページの日程の行に「審査員 …」が出る。得点表がまだ無い年なら `judges_stats.json` の `upcoming`(何回目の審査か = 得点表のある年の担当年数+1、前年と同じ顔ぶれか)にも入り、審査員タブの先頭に「{年}年 決勝の審査員」が出る(名前を押すと `?judge=…#judge-picks` で推しの表へ)。決勝後に finals の得点表が入れば upcoming は自然に消える。**新シーズンは審査員が発表されたら1年分足す**(2026年は 2026-12-12 の WEBザテレビジョンの記事で確認。記事の「N回目」と build の回数は9人とも一致)
   - `finals_dates.json` — 各年の決勝開催日(出典=Wikipedia)。決勝・優勝時の満年齢を誕生日込みで計算するために使用。ロード時にキー年と日付年の一致・月が11/12を検証
 - 結果enum: pass / fail / seed_pass / fail_inferred / unknown (models.py)

@@ -2307,6 +2307,78 @@ def _load_judges_overrides() -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _load_announced_judges() -> dict:
+    """overrides/announced_judges.json(得点表が出る前に発表された決勝・敗者復活戦の審査員)を読む。
+    {年(文字列): {final: [正規名…], playoff: [表記…], source: [...]}}。"""
+    path = OVERRIDES_DIR / "announced_judges.json"
+    if not path.exists():
+        return {}
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    out: dict[str, dict] = {}
+    for year, entry in raw.items():
+        if year.startswith("_"):
+            continue
+        ok = True
+        for rk in ("final", "playoff"):
+            names = entry.get(rk) or []
+            if len(set(names)) != len(names):
+                print(f"[build] 発表済みの審査員 {year} {rk}: 同じ名前が2回あるので使わない")
+                ok = False
+        if ok:
+            out[year] = entry
+    return out
+
+
+def attach_announced_judges(schedule_head: dict, announced: dict) -> None:
+    """data/schedule.json の決勝・敗者復活戦の会場に、発表済みの審査員(judges)を足す。
+    公式の会場JSONには審査員が無いので overrides から。schedule はその時のシーズン1年分なので、その年の分だけ。
+    会場が1つの回戦だけに足す(決勝・敗者復活戦は毎年1会場。2つ以上ならどこの審査員か決められない)。"""
+    entry = announced.get(str(schedule_head.get("year")))
+    if not entry:
+        return
+    for rk in ("final", "playoff"):
+        names = entry.get(rk) or []
+        venues = (schedule_head.get("rounds") or {}).get(rk) or []
+        if not names:
+            continue
+        if len(venues) != 1:
+            print(f"[build] 発表済みの審査員 {schedule_head.get('year')} {rk}: 会場が{len(venues)}つあるので載せない")
+            continue
+        venues[0]["judges"] = list(names)
+
+
+def upcoming_judges(announced: dict, judges_stats: dict, judges_ov: dict) -> dict | None:
+    """得点表がまだ無い年の、発表済みの決勝の審査員(judges_stats.json の upcoming)。
+
+    発表のある最も新しい年が、得点表の最後の年より後のときだけ返す(決勝が終わって得点表が入れば byYear に載るので消える)。
+    nth = その年で何回目の決勝の審査か(得点表のある年の担当年数 + 1。通算記録の「担当」と同じ数え方)。
+    judges.json の正規名に無い名前は、初めての審査員か書き間違いなので警告して1回目として扱う。
+    samePrev = 前の大会と同じ顔ぶれか(並びは問わない)。"""
+    finals_years = [y["year"] for y in judges_stats.get("byYear", [])]
+    future = sorted(int(y) for y in announced if not finals_years or int(y) > max(finals_years))
+    if not future:
+        return None
+    year = future[-1]
+    entry = announced[str(year)]
+    final = entry.get("final") or []
+    if not final:
+        return None
+    known = set((judges_ov.get("names") or {}).values())
+    count = {c["name"]: c["yearCount"] for c in judges_stats.get("career", [])}
+    for name in final:
+        if name not in known:
+            print(f"[build] 発表済みの審査員 {year}: {name} は judges.json の正規名に無い(新しい審査員なら names に足す)")
+    prev = judges_stats["byYear"][-1] if judges_stats.get("byYear") else None
+    prev_set = {j["canonical"] for j in prev["judges"]} if prev else set()
+    return {
+        "year": year,
+        "final": [{"name": n, "nth": count.get(n, 0) + 1} for n in final],
+        "playoff": list(entry.get("playoff") or []),
+        "prevYear": prev["year"] if prev else None,
+        "samePrev": bool(prev) and set(final) == prev_set,
+    }
+
+
 def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) -> dict:
     """審査員統計(data/judges_stats.json)を集計する。
 
@@ -2974,6 +3046,8 @@ def build():
         if official is not None:
             check_order_against_videos(schedule, official)
         head, round_files = public_schedule(schedule)
+        # 決勝・敗者復活戦の審査員は公式の会場JSONに無いので、発表されたら overrides から足す
+        attach_announced_judges(head, _load_announced_judges())
         _write(DATA_DIR / "schedule.json", head)
         for rk, venues in round_files.items():
             _write(DATA_DIR / "schedule" / f"{rk}.json", venues)
@@ -3054,7 +3128,17 @@ def build():
         finals_stats["finalComebacks"] = {"rows": _comebacks(final_sets, 30), "pendingYear": pending}
         _write(DATA_DIR / "finals_stats.json", finals_stats)
         # 審査員統計(名寄せ・採点傾向と幅・標準化との比較・個人の最高/最低点・最終決戦の投票)
-        _write(DATA_DIR / "judges_stats.json", build_judges_stats(all_finals, judges_ov))
+        judges_stats = build_judges_stats(all_finals, judges_ov)
+        # 得点表がまだ無い年の発表済みの審査員(決勝の前だけ。審査員タブの先頭に出る)
+        upcoming = upcoming_judges(_load_announced_judges(), judges_stats, judges_ov)
+        if upcoming:
+            judges_stats["upcoming"] = upcoming
+            print(
+                f"[build] 発表済みの審査員 {upcoming['year']}: "
+                + "・".join(f"{j['name']}({j['nth']}回目)" for j in upcoming["final"])
+                + f" / {upcoming['prevYear']}年と同じ顔ぶれ: {upcoming['samePrev']}"
+            )
+        _write(DATA_DIR / "judges_stats.json", judges_stats)
 
     _write(
         DATA_DIR / "meta.json",

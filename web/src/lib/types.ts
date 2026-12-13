@@ -191,6 +191,8 @@ export interface ScheduleVenue {
   mc: string | null
   /** 公式に載っている出場者の数(未発表は0) */
   entrants: number
+  /** 発表済みの審査員(決勝・敗者復活戦だけ。公式の会場JSONには無いので overrides/announced_judges.json から) */
+  judges?: string[]
 }
 
 /** data/schedule.json。M-1公式サイトの1回戦〜決勝の日程(その時のシーズンの1年分だけ)。
@@ -682,6 +684,19 @@ export interface JudgesStats {
   splitScores: { mean: number | null; count: number; highest: SplitScore[]; lowest: SplitScore[] }
   /** トップバッター(出番1番)への点 − その審査員のその年の平均点(全員。回数の多い順) */
   firstPerformer: { name: string; n: number; meanDiff: number; rows: RosterRows }[]
+  /** 得点表がまだ無い年の、発表済みの審査員(決勝の前だけある) */
+  upcoming?: UpcomingJudges
+}
+
+export interface UpcomingJudges {
+  year: number
+  /** 決勝の審査員(正規名)と、その年で何回目の決勝の審査か(得点表のある年から数える) */
+  final: { name: string; nth: number }[]
+  /** 敗者復活戦の審査員(発表どおりの表記) */
+  playoff: string[]
+  /** 前の大会の年と、同じ顔ぶれか */
+  prevYear: number | null
+  samePrev: boolean
 }
 
 export interface LeaveOneOutChange {
