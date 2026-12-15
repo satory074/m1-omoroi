@@ -32,9 +32,11 @@ class Fetcher:
             try:
                 resp = self._client.get(url)
             except httpx.TransportError:
+                # 読み取りタイムアウト等。2026-12-15 は 2/4/8 秒の待ちでは回復せず、
+                # 約30分のクロールが1回のタイムアウトで丸ごと失われたので、5xx と同じく長めに待つ
                 if attempt == 3:
                     raise
-                time.sleep(2 ** (attempt + 1))
+                time.sleep(30 * (attempt + 1))
                 continue
             if resp.status_code == 429 or resp.status_code >= 500:
                 # レート制限や一時的なサーバエラーは長めに待ってリトライ
