@@ -14,6 +14,15 @@ export const MY_SCORE_DEFAULT = 90
 
 const KEY_PREFIX = 'm1:my-scores:'
 
+/**
+ * 組の保存キー。combiId があれば `#{combiId}`、無ければコンビ名(同じ年の中では一意)。
+ * 決勝の得点表と、得点表が出る前の放送中のページ(LiveFinals)と、最終決戦の1票(myFinal.ts)が同じこの関数で作る。
+ * 同じ組なら同じキーになるので、放送中に入れた点と1票は、決勝の後に得点表が入ってもそのまま引き継がれる。
+ * combiId は全21年の firstRound 全行で non-null だが、将来 null が来た場合は名前へ退避する
+ */
+export const myScoreKey = (row: { combiId?: number | null; name: string }): string =>
+  row.combiId != null ? `#${row.combiId}` : row.name
+
 const storageKey = (year: number) => `${KEY_PREFIX}${year}`
 
 /** 0〜100の整数に丸める */

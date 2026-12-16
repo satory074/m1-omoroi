@@ -50,6 +50,17 @@ export function yearDescription(s: YearSummary): string {
 
 export const finalsTitle = (year: number) => `M-1グランプリ${year} 決勝の得点`
 
+/** 決勝の得点表がまだ無い年の決勝ページ(放送を見ながら採点する。lib/liveFinal.ts) */
+export const liveFinalsTitle = (year: number) => `M-1グランプリ${year} 決勝の顔ぶれ・あなたの採点`
+
+export function liveFinalsDescription(year: number, finalists: number, date: string | null): string {
+  const when = date ? `(${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日)` : ''
+  return (
+    `M-1グランプリ${year}決勝${when}に進んだ${finalists}組と敗者復活の1組に、放送を見ながら自分の点と最終決戦の1票を入れられます。` +
+    '記録はこのブラウザにだけ残り、決勝の後に得点表が入ると審査員の点と並べて見られます。'
+  )
+}
+
 export function finalsDescription(f: FinalsFile): string {
   const champion = f.finalRound?.find((r) => r.champion)
   const total = (f.finalRound ?? []).reduce((sum, r) => sum + (r.votes ?? 0), 0)

@@ -3,7 +3,8 @@
 // scripts/prerender.mjs が読み込んでページごとの HTML を書き出す。ブラウザ用の JS には入らない
 // (react-dom/server をブラウザに読ませないため、main.tsx からは import しない)。
 //
-// 何を事前描画するか: トップ、年度 /years/{年}/、決勝 /finals/{年}/、記録・統計 /stats/{テーマ}/、
+// 何を事前描画するか: トップ、年度 /years/{年}/、決勝 /finals/{年}/(得点表がまだ無い最新の年も、決勝進出が
+// 決まっていれば放送を見ながら採点するページとして。lib/liveFinal.ts)、記録・統計 /stats/{テーマ}/、
 // コンビ詳細 /combi/{id}/(最高到達が準々決勝以上の組だけ = virtual:combi-pages。1〜3回戦止まりの約4.2万組は
 // 中身の薄いページになるので作らない。直接開くと今まで通り 404.html から画面を描く)。
 // 画面と同じ部品をそのまま描くので、HTML の中身とブラウザの最初の画面は一致する(main.tsx が hydrate で引き継ぐ)。
@@ -16,6 +17,8 @@ import { QueryClient, QueryClientProvider, dehydrate, type DehydratedState } fro
 import { StaticRouterProvider, createStaticHandler, createStaticRouter } from 'react-router-dom'
 
 import { QUERY } from './lib/api'
+import { finalsLandingYear, isLiveFinalYear, liveFinalCandidate } from './lib/liveFinal'
+import { finalVenue, liveLineup } from './lib/liveLineup'
 import combiPages from 'virtual:combi-pages'
 
 import { combiPath, finalsPath, statsPath, yearPath } from './lib/paths'
@@ -30,10 +33,20 @@ import {
   finalsTitle,
   fullTitle,
   jsonLd,
+  liveFinalsDescription,
+  liveFinalsTitle,
   yearDescription,
   yearTitle,
 } from './lib/seo'
-import type { Champions, CombiDetail, FinalsFile, MetaFile, YearSummary } from './lib/types'
+import type {
+  Champions,
+  CombiDetail,
+  FinalsFile,
+  MetaFile,
+  ScheduleFile,
+  ScheduleRoundFile,
+  YearSummary,
+} from './lib/types'
 import { routes } from './routes'
 
 export { SITE_URL, pageUrl } from './lib/seo'
@@ -79,6 +92,18 @@ function page(
   }
 }
 
+/** 得点表がまだ無い最新の年の要約(放送を見ながら採点する決勝ページを出すか決めるのに使う)。無ければ null */
+function candidateSummary(read: ReadData, meta: MetaFile): YearSummary | null {
+  const candidate = liveFinalCandidate(meta)
+  return candidate === null ? null : ((read(QUERY.yearSummary(candidate).file) as YearSummary | null) ?? null)
+}
+
+/** /finals/(ヘッダーの「決勝」)の転送先の年。画面の LatestRedirect と同じ関数(lib/liveFinal.ts)で決める */
+export function finalsLanding(read: ReadData): number | undefined {
+  const meta = read(QUERY.meta.file) as MetaFile
+  return finalsLandingYear(meta, candidateSummary(read, meta))
+}
+
 /** 事前描画するページの一覧。データを読んで、タイトル・説明文・埋め込むデータを決める */
 export function listPages(read: ReadData): Page[] {
   const need = <T,>(file: string): T => {
@@ -120,6 +145,32 @@ export function listPages(read: ReadData): Page[] {
       page(finalsPath(y), finalsTitle(y), finalsDescription(finals), [metaData, [q.key, finals]], {
         lazy: 'src/pages/FinalsPage.tsx',
       }),
+    )
+  }
+
+  // 得点表がまだ無い最新の年に決勝進出が決まっていれば、放送を見ながら採点する決勝ページ(lib/liveFinal.ts)。
+  // 埋め込むのは meta・その年の要約・日程(gzip 約3KB)・敗者復活戦の出場者。決勝の後に得点表が入れば上の普通の決勝ページになる
+  const liveSummary = candidateSummary(read, meta)
+  const liveYear = liveFinalCandidate(meta)
+  if (liveYear !== null && liveSummary && isLiveFinalYear(meta, liveYear, liveSummary)) {
+    const schedule = read(QUERY.schedule.file) as ScheduleFile | null
+    const playoffQ = QUERY.scheduleRound('playoff')
+    const playoff = read(playoffQ.file) as ScheduleRoundFile | null
+    const lineup = liveLineup(liveSummary, playoff)
+    const venue = finalVenue(schedule, liveYear)
+    pages.push(
+      page(
+        finalsPath(liveYear),
+        liveFinalsTitle(liveYear),
+        liveFinalsDescription(liveYear, lineup.regular.length, venue?.date ?? null),
+        [
+          metaData,
+          [QUERY.yearSummary(liveYear).key, liveSummary],
+          [QUERY.schedule.key, schedule],
+          [playoffQ.key, playoff],
+        ],
+        { lazy: 'src/pages/FinalsPage.tsx', lastmod: updated },
+      ),
     )
   }
 
