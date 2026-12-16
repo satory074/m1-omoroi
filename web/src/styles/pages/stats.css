@@ -316,3 +316,32 @@
   color: var(--c-text-muted);
   font-size: var(--fs-1);
 }
+
+/* ---------- 審査員どうしの一致率(JudgeAgreement.tsx) ----------
+   年ごとの審査員×審査員の表。50%(でたらめ)を無色にし、高いほど赤を濃くする(--agree は 0〜50 を style で渡す)。
+   色だけに頼らず、数字は必ずセルに書く */
+.history.agree-matrix th.agree-head {
+  text-align: center;
+}
+
+.history.agree-matrix td.agree-cell {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--c-accent) calc(var(--agree, 0) * 0.8%), var(--c-bg));
+}
+
+.history.agree-matrix td.agree-cell.is-self {
+  color: var(--c-text-muted);
+  background: var(--c-surface-2);
+}
+
+/* 隣り合う順位の2組の一覧(押すと開く) */
+.adjacent-list {
+  margin: 0;
+  padding-left: var(--space-5);
+  white-space: normal;
+}
+
+.adjacent-list li + li {
+  margin-top: var(--space-1);
+}

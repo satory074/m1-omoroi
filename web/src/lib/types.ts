@@ -612,6 +612,8 @@ export interface JudgeCareer {
   topRows: RosterRows
   lowRows: RosterRows
   champVoteRows: RosterRows
+  /** 残りの審査員の合計(多数派)との一致率の通算(整数%。各年の組み合わせを足して割る) */
+  consensus: number | null
 }
 
 /** その審査員がその年に最高点/最低点をつけた組(同点は全件、出番順) */
@@ -635,8 +637,10 @@ export interface JudgeYearRow {
   low: number
   max: number
   min: number
-  /** 採点の幅(母標準偏差) */
-  sd: number
+  /** 残りの審査員の合計(多数派)との一致率(整数%、lib/agreement.ts と同じ数え方) */
+  consensus: number | null
+  /** 合計点のばらつきへの寄与(%、小数1桁)。cov(その人の点, 合計) ÷ var(合計)。全列を足すと100 */
+  influence: number | null
   /** max/min を付けた組(同点は全件)。max の組には1本目の順位が付く */
   maxCombis: JudgeTopCombi[]
   minCombis: JudgePickCombi[]
@@ -652,6 +656,70 @@ export interface JudgesYear {
   /** その年の個人審査員全採点の平均 */
   judgeMean: number
   judges: JudgeYearRow[]
+  /** 審査員どうしの一致率 [judges の添字a, 添字b, 整数%] */
+  pairs: [number, number, number][]
+  /** 会場票の列の寄与の合計(2001年だけ。judges の influence と足すと100%) */
+  venueInfluence?: number
+}
+
+/** その年の審査員どうしの一致(①)と、各審査員が1位にした組(⑤) */
+export interface AgreementYear {
+  year: number
+  /** 欠けの無い個人審査員の人数 */
+  judges: number
+  /** 審査員どうしの一致率の平均(整数%) */
+  mean: number
+  /** 最も似た2人・似ていない2人(同率はすべて。byYear の judges の添字の組) */
+  most: { pct: number; pairs: [number, number][] }
+  least: { pct: number; pairs: [number, number][] }
+  /** 各審査員が自己最高点を付けた組(名簿の添字)と、そうした審査員(byYear の judges の添字)。人数の多い順 */
+  topPicks: { row: number; judges: number[] }[]
+}
+
+/** ⑦ 1本目の合計で pos 位と pos+1 位の2組を、逆の順にした審査員 */
+export interface AdjacentRow {
+  year: number
+  /** 名簿の添字 */
+  upper: number
+  lower: number
+  judges: number
+  /** byYear の judges の添字 */
+  reversed: number[]
+  tied: number[]
+}
+
+export interface AdjacentStat {
+  pos: number
+  /** その位置の2組がある大会の数 */
+  n: number
+  /** 延べの審査員の数 */
+  judges: number
+  /** 逆の順にした審査員の割合(同点にした審査員は半分に数える。整数%) */
+  pct: number
+  rows: AdjacentRow[]
+}
+
+/** ③ 通算: 同じ年に3年以上審査した2人の一致率 */
+export interface JudgePairCareer {
+  a: string
+  b: string
+  years: number[]
+  pct: number
+}
+
+/** ⑧ 最高点と最低点を1つずつ外した合計で最終決戦の組を選び直した結果 */
+export interface TrimmedYear {
+  year: number
+  n: number
+  /** 境目が同点で、どちらが残るか決まらない */
+  tie: boolean
+  added: JudgePickCombi[]
+  dropped: JudgePickCombi[]
+  tied: JudgePickCombi[]
+  /** 実際の最終決戦の組の中で、外した合計だと上下が逆になる2組がある(同点は数えない) */
+  orderChanged: boolean
+  /** 外した合計での上位(境目が同点なら境目の組も含む) */
+  top: JudgePickCombi[]
 }
 
 /** 最終決戦の得票(満場一致/接戦)。votes は得票の降順 */
@@ -686,6 +754,12 @@ export interface JudgesStats {
   firstPerformer: { name: string; n: number; meanDiff: number; rows: RosterRows }[]
   /** 得点表がまだ無い年の、発表済みの審査員(決勝の前だけある) */
   upcoming?: UpcomingJudges
+  /** 審査員どうしの一致(①⑤)と、隣り合う順位の2組を逆にした割合(⑦)。tiedTotals = 合計点が同点で数えなかった2組 */
+  agreement: { years: AgreementYear[]; adjacent: AdjacentStat[]; tiedTotals: number }
+  /** ③ 通算で好みが似ている/似ていない2人(minYears 年以上一緒。上位5・下位5+境目の同点) */
+  pairCareer: { minYears: number; count: number; highest: JudgePairCareer[]; lowest: JudgePairCareer[] }
+  /** ⑧ 最高点と最低点を外したら */
+  trimmed: { skipped: number[]; rows: TrimmedYear[] }
 }
 
 export interface UpcomingJudges {
@@ -732,6 +806,10 @@ export interface SplitScore {
   maxJudges: string[]
   minScore: number
   minJudges: string[]
+  /** 各審査員の中での順位(同点は同順位)の、いちばん良い順位・悪い順位と、その年の組数 */
+  rankBest: number
+  rankWorst: number
+  rows: number
 }
 
 export interface StandardizedYear {

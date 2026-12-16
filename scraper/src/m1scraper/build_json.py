@@ -23,6 +23,7 @@ import statistics
 import unicodedata
 from collections import defaultdict
 from datetime import datetime, timezone
+from fractions import Fraction
 
 from .config import DATA_DIR, DB_YEARS, OVERRIDES_DIR, WORK_DIR
 from .models import ROUND_KEYS
@@ -2379,6 +2380,89 @@ def upcoming_judges(announced: dict, judges_stats: dict, judges_ov: dict) -> dic
     }
 
 
+def _pair_agreement(a: list, b: list) -> tuple[int, int] | None:
+    """2人の採点の一致率の素(web/src/lib/agreement.ts の pairAgreement と同じ定義。変えるときは両方)。
+
+    両方が点を持つ組から2組ずつ取り出し、上下の向きが同じ(両方同点も含む)=2・片方だけ同点=1・逆=0 を
+    足した score2 と、組み合わせの数 pairs を返す(0.5 を整数で数えるため2倍)。一致率 = score2 / (2×pairs)。
+    点の高さ・幅に左右されない(Kendall の順位相関を「上下の一致の割合」として読む形)。2組未満なら None。
+    """
+    idx = [i for i in range(min(len(a), len(b))) if a[i] is not None and b[i] is not None]
+    score2 = pairs = 0
+    for x, i in enumerate(idx):
+        for j in idx[x + 1 :]:
+            da = (a[i] > a[j]) - (a[i] < a[j])
+            db = (b[i] > b[j]) - (b[i] < b[j])
+            pairs += 1
+            if da == db:
+                score2 += 2
+            elif da == 0 or db == 0:
+                score2 += 1
+    return (score2, pairs) if pairs else None
+
+
+def _agreement_pct(score2: int, pairs: int) -> int:
+    """一致率の整数%。JS の Math.round(score2*50/pairs) と同じ丸め(.5 は切り上げ)を整数だけで行う。"""
+    return (score2 * 100 + pairs) // (2 * pairs)
+
+
+def _competition_ranks(vals: list) -> list[int]:
+    """大きいほど上位・同点は同順位(1,1,3)。決勝の得点表の (N) と同じ数え方。"""
+    return [1 + sum(1 for w in vals if w > v) for v in vals]
+
+
+def _trimmed_top(finals: dict) -> dict | None:
+    """各組の最高点と最低点を1つずつ外した合計(フィギュアスケートの方式)で、最終決戦の組を選び直したら変わるか。
+
+    合計点を作る全列を使う(2001年の会場票も含む。_leave_one_out と同じ)。全員の合計の上位N組が実際の
+    finalRound と一致しない年・点の欠けがある年は None。選び直して N位と N+1位が同点なら tie(入れ替わりに
+    数えない)。orderChanged = 実際の最終決戦の組(1本目の合計の順)の中で、外した合計だと上下が逆になる2組が
+    ある(同点は逆に数えない)。
+    """
+    first = finals.get("firstRound", [])
+    judges = finals.get("judges", [])
+    n = len(finals.get("finalRound", []))
+    if n == 0 or len(first) <= n or len(judges) < 3:
+        return None
+    if any(len(r.get("scores") or []) != len(judges) or any(v is None for v in r["scores"]) for r in first):
+        return None
+    full = [sum(r["scores"]) for r in first]
+    advanced = _finalist_matcher(finals["finalRound"])
+    actual = [i for i, r in enumerate(first) if advanced(r)]
+    line_full = sorted(full, reverse=True)[n - 1]
+    if {i for i, t in enumerate(full) if t >= line_full} != set(actual):
+        return None
+    trimmed = [sum(sorted(r["scores"])[1:-1]) for r in first]
+    line = sorted(trimmed, reverse=True)[n - 1]
+    above = {i for i, t in enumerate(trimmed) if t > line}
+    at_line = {i for i, t in enumerate(trimmed) if t == line}
+    tie = len(above) + len(at_line) > n
+    chosen = above if tie else above | at_line
+    actual_order = sorted(actual, key=lambda i: (-full[i], first[i].get("rank") or 99))
+    order_changed = any(
+        trimmed[a] < trimmed[b] for x, a in enumerate(actual_order) for b in actual_order[x + 1 :]
+    )
+
+    def rows(idx) -> list[dict]:
+        return [_pick_combi(first[i]) for i in sorted(idx, key=lambda i: (-trimmed[i], i))]
+
+    return {
+        "year": finals["year"],
+        "n": n,
+        "tie": tie,
+        "added": rows(chosen - set(actual)),
+        "dropped": rows(set(actual) - (above | at_line)),
+        "tied": rows(at_line) if tie else [],
+        "orderChanged": order_changed,
+        # 外した合計での上位(実際の最終決戦の組の並び替えを見るため)。同点の年は境目の組も含む
+        "top": rows(above | at_line),
+    }
+
+
+# 通算で「好みが似ている2人」に載せる条件(同じ年に審査した回数)。1〜2年だと9〜10組の1回で決まる
+PAIR_CAREER_MIN_YEARS = 3
+
+
 def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) -> dict:
     """審査員統計(data/judges_stats.json)を集計する。
 
@@ -2436,6 +2520,9 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
             "topRows": [],
             "lowRows": [],
             "champVoteRows": [],
+            # 残りの審査員の合計との一致(②)。年をまたいで score2 と pairs を足す
+            "consScore2": 0,
+            "consPairs": 0,
         }
     )
     by_year_rows = []
@@ -2447,6 +2534,13 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
     split_rows: list[dict] = []
     first_perf: dict[str, list[float]] = defaultdict(list)
     first_perf_rows: dict[str, list[int]] = defaultdict(list)
+    # 審査員どうしの一致率(①③⑤⑦⑧)。定義は _pair_agreement(= web/src/lib/agreement.ts)
+    pair_career: dict[tuple[str, str], dict] = defaultdict(lambda: {"score2": 0, "pairs": 0, "years": []})
+    agreement_years: list[dict] = []
+    adjacent: dict[int, list[dict]] = defaultdict(list)
+    adjacent_tied_totals = 0
+    trimmed_rows: list[dict] = []
+    trimmed_skipped: list[int] = []
 
     for finals in finals_sorted:
         year = finals["year"]
@@ -2510,8 +2604,9 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
                     "lowRows": pc["lowRows"],
                     "max": mx_val,
                     "min": mn_val,
-                    # 採点の幅(母標準偏差)。幅の広い審査員ほど合計点の順位を動かす力が大きい
-                    "sd": round(statistics.pstdev(pc["scores"]), 2),
+                    # 残りの審査員の合計との一致率(②)と、合計点のばらつきへの寄与(⑥)。下の一致率の節で入れる
+                    "consensus": None,
+                    "influence": None,
                     # その審査員がその年に最も高く/低く評価した組(同点は全件、出番順)。
                     # 最高点の組には1本目の順位も付ける(みんなも1位にした組か、その人だけが推した組かが分かる)
                     "maxCombis": [
@@ -2554,10 +2649,122 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
         for i, _ in full_cols:
             vals = [r["scores"][i] for r in first_rows]
             col_stats[i] = (statistics.fmean(vals), statistics.pstdev(vals))
+        # --- 一致率(①②③⑤⑥⑦)。欠けの無い個人審査員の列だけで数える(会場票は除く) ---
+        col_vals = {i: [r["scores"][i] for r in first_rows] for i, _ in full_cols}
+        raw_of = {i: raw for i, raw, _ in cols}
+        jpos = {j["name"]: k for k, j in enumerate(year_judges)}
+        year_pairs: list[tuple[int, int, int, int]] = []  # (score2, pairs, 列a, 列b)
+        for x, (i, ca) in enumerate(full_cols):
+            for j, cb in full_cols[x + 1 :]:
+                ag = _pair_agreement(col_vals[i], col_vals[j])
+                if ag is None:
+                    continue
+                year_pairs.append((ag[0], ag[1], i, j))
+                pc_ = pair_career[tuple(sorted((ca, cb)))]
+                pc_["score2"] += ag[0]
+                pc_["pairs"] += ag[1]
+                pc_["years"].append(year)
+        # ② 残りの審査員の合計(多数派)との一致
+        for i, canon in full_cols:
+            rest = [sum(col_vals[k][r] for k, _ in full_cols if k != i) for r in range(len(first_rows))]
+            ag = _pair_agreement(col_vals[i], rest) if len(full_cols) >= 2 else None
+            if ag is not None:
+                year_judges[jpos[raw_of[i]]]["consensus"] = _agreement_pct(*ag)
+                career[canon]["consScore2"] += ag[0]
+                career[canon]["consPairs"] += ag[1]
+        # ⑥ 合計点の分散への寄与 = cov(その列, 合計) ÷ var(合計)。全列を足すと100%(2001年は会場票の分が残る)
+        all_full = bool(first_rows) and all(
+            len(r.get("scores") or []) == len(finals.get("judges", [])) and None not in r["scores"]
+            for r in first_rows
+        )
+        venue_influence = None
+        if all_full and len(first_rows) >= 2:
+            tot = [sum(r["scores"]) for r in first_rows]
+            mt = statistics.fmean(tot)
+            vt = statistics.pvariance(tot)
+            if vt > 0:
+                def share(vals: list) -> float:
+                    mv = statistics.fmean(vals)
+                    return sum((v - mv) * (t - mt) for v, t in zip(vals, tot)) / len(vals) / vt * 100
+
+                for i, _ in full_cols:
+                    year_judges[jpos[raw_of[i]]]["influence"] = round(share(col_vals[i]), 1)
+                venue_cols = [k for k, raw in enumerate(finals.get("judges", [])) if raw in venue_set]
+                if venue_cols:
+                    venue_influence = round(
+                        sum(share([r["scores"][k] for r in first_rows]) for k in venue_cols), 1
+                    )
+        # ①⑤ その年の審査員どうしの一致(平均・最も似た2人・似ていない2人)と、各審査員の1位の組
+        if year_pairs:
+            s2 = sum(p[0] for p in year_pairs)
+            pp = sum(p[1] for p in year_pairs)
+            fr = [Fraction(p[0], p[1]) for p in year_pairs]
+
+            def pair_list(target: Fraction) -> list[list[int]]:
+                return [
+                    [jpos[raw_of[p[2]]], jpos[raw_of[p[3]]]] for p, f in zip(year_pairs, fr) if f == target
+                ]
+
+            hi_f, lo_f = max(fr), min(fr)
+            picks: dict[int, list[int]] = defaultdict(list)
+            for i, _ in full_cols:
+                mx = max(col_vals[i])
+                for r_i, v in enumerate(col_vals[i]):
+                    if v == mx:
+                        picks[r_i].append(jpos[raw_of[i]])
+            agreement_years.append(
+                {
+                    "year": year,
+                    "judges": len(full_cols),
+                    "mean": _agreement_pct(s2, pp),
+                    # 最も似た2人・似ていない2人(同率はすべて。その年の judges の添字の組)
+                    "most": {"pct": _agreement_pct(hi_f.numerator, hi_f.denominator), "pairs": pair_list(hi_f)},
+                    "least": {"pct": _agreement_pct(lo_f.numerator, lo_f.denominator), "pairs": pair_list(lo_f)},
+                    # 各審査員が1位(自己最高点)にした組と、そうした審査員(その年の judges の添字)。人数の多い順
+                    "topPicks": [
+                        {"row": ridx[id(first_rows[r_i])], "judges": js_}
+                        for r_i, js_ in sorted(
+                            picks.items(),
+                            key=lambda kv: (-len(kv[1]), -(first_rows[kv[0]].get("total") or 0), kv[0]),
+                        )
+                    ],
+                }
+            )
+        # ⑦ 1本目の合計で隣り合う2組を、逆の順にした審査員(同点にした審査員は半分に数える)
+        if len(full_cols) >= 2:
+
+            def tot_of(k: int) -> int:
+                r = first_rows[k]
+                return r.get("total") or sum(v for v in (r.get("scores") or []) if v is not None)
+
+            order_idx = sorted(range(len(first_rows)), key=lambda k: (-tot_of(k), first_rows[k].get("rank") or 99))
+            for pos in range(len(order_idx) - 1):
+                u, lo_ = order_idx[pos], order_idx[pos + 1]
+                if tot_of(u) == tot_of(lo_):
+                    adjacent_tied_totals += 1
+                    continue
+                adjacent[pos + 1].append(
+                    {
+                        "year": year,
+                        "upper": ridx[id(first_rows[u])],
+                        "lower": ridx[id(first_rows[lo_])],
+                        "judges": len(full_cols),
+                        "reversed": [jpos[raw_of[i]] for i, _ in full_cols if col_vals[i][u] < col_vals[i][lo_]],
+                        "tied": [jpos[raw_of[i]] for i, _ in full_cols if col_vals[i][u] == col_vals[i][lo_]],
+                    }
+                )
+        # ⑧ 最高点と最低点を外したら
+        tr = _trimmed_top(finals)
+        if tr is None:
+            trimmed_skipped.append(year)
+        else:
+            trimmed_rows.append(tr)
         # --- E: 評価が割れたネタ。列ごとに平均0・幅1にそろえ、組ごとに審査員の間のばらつきを測る ---
         z_cols = [(i, canon) for i, canon in full_cols if col_stats[i][1] > 0]
+        # ④ 各審査員の列の中での順位(同点は同順位)。組ごとに審査員の間でいちばん良い/悪い順位を出す
+        col_ranks = {i: _competition_ranks(col_vals[i]) for i, _ in z_cols}
         if len(z_cols) >= 3:
-            for r in first_rows:
+            for r_i, r in enumerate(first_rows):
                 zs = [(r["scores"][i] - col_stats[i][0]) / col_stats[i][1] for i, _ in z_cols]
                 raw = [(r["scores"][i], canon) for i, canon in z_cols]
                 hi = max(v for v, _ in raw)
@@ -2572,6 +2779,9 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
                         "maxJudges": [c for v, c in raw if v == hi],
                         "minScore": lo,
                         "minJudges": [c for v, c in raw if v == lo],
+                        "rankBest": min(col_ranks[i][r_i] for i, _ in z_cols),
+                        "rankWorst": max(col_ranks[i][r_i] for i, _ in z_cols),
+                        "rows": len(first_rows),
                     }
                 )
         # --- トップバッター(出番1番)への点 − その審査員のその年の平均点 ---
@@ -2592,6 +2802,13 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
                     "year": year,
                     "judgeMean": round(statistics.fmean(all_scores), 1),
                     "judges": year_judges,
+                    # ③ 審査員どうしの一致率 [judges の添字a, 添字b, 整数%]
+                    "pairs": [
+                        [jpos[raw_of[a]], jpos[raw_of[b]], _agreement_pct(s2_, p_)]
+                        for s2_, p_, a, b in year_pairs
+                    ],
+                    # ⑥ 会場票の列の寄与の合計(2001年だけ。個人審査員の influence と足すと100%)
+                    **({"venueInfluence": venue_influence} if venue_influence is not None else {}),
                 }
             )
         champ = next((r for r in final_round if r.get("champion")), None)
@@ -2635,6 +2852,8 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
                 "topRows": c["topRows"],
                 "lowRows": c["lowRows"],
                 "champVoteRows": c["champVoteRows"],
+                # ② 通算の、残りの審査員の合計との一致率(各年の score2・pairs を足して割る)
+                "consensus": _agreement_pct(c["consScore2"], c["consPairs"]) if c["consPairs"] else None,
             }
         )
     career_rows.sort(key=lambda r: (-r["yearCount"], r["name"]))
@@ -2671,7 +2890,48 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
             named += [(f"{y['year']} {j['name']} 最高点", j["top"], j["topRows"]),
                       (f"{y['year']} {j['name']} 最低点", j["low"], j["lowRows"])]
     named += [(f"トップバッター {r['name']}", r["n"], r["rows"]) for r in first_perf_table]
+    # ⑦ 隣り合う順位ごと。逆にした審査員の割合(同点は半分)は延べの審査員で数える
+    adjacent_rows = []
+    for pos in sorted(adjacent):
+        rows_ = adjacent[pos]
+        rev2 = sum(2 * len(r["reversed"]) + len(r["tied"]) for r in rows_)
+        total_j = sum(r["judges"] for r in rows_)
+        adjacent_rows.append(
+            {"pos": pos, "n": len(rows_), "judges": total_j, "pct": _agreement_pct(rev2, total_j), "rows": rows_}
+        )
+        named.append((f"隣り合う {pos}位と{pos + 1}位", len(rows_), [r["upper"] for r in rows_]))
     _check_named_counts("judges_stats", named, len(roster))
+    # ③ 通算: 3年以上同じ年に審査した2人。並びは一致率(厳密な値)の順、境目の同点は表示する整数%で決める
+    pair_rows = sorted(
+        (
+            {
+                "a": a,
+                "b": b,
+                "years": v["years"],
+                "pct": _agreement_pct(v["score2"], v["pairs"]),
+                "_f": Fraction(v["score2"], v["pairs"]),
+            }
+            for (a, b), v in pair_career.items()
+            if len(v["years"]) >= PAIR_CAREER_MIN_YEARS
+        ),
+        key=lambda r: (-r["_f"], r["a"], r["b"]),
+    )
+    pair_hi = _top_with_ties(pair_rows, 5, key=lambda r: r["pct"])
+    pair_lo = _top_with_ties(pair_rows[::-1], 5, key=lambda r: r["pct"])
+    for r in pair_rows:
+        del r["_f"]
+    print(
+        "[build] 審査員どうしの一致率: "
+        + " / ".join(f"{y['year']} {y['mean']}%" for y in agreement_years)
+        + f" / 隣り合う順位: " + " ".join(f"{a['pos']}-{a['pos'] + 1}:{a['pct']}%" for a in adjacent_rows)
+        + f"(合計点が同点で数えない {adjacent_tied_totals}組)"
+    )
+    trim_flip = [r["year"] for r in trimmed_rows if r["added"] or r["dropped"]]
+    print(
+        f"[build] 最高点と最低点を外す: {len(trimmed_rows)}大会 / 顔ぶれが変わる {trim_flip} "
+        f"/ 境目が同点 {[r['year'] for r in trimmed_rows if r['tie']]} "
+        f"/ 並びが変わる {[r['year'] for r in trimmed_rows if r['orderChanged']]} / 外した年 {trimmed_skipped}"
+    )
     flip_years = [r["year"] for r in loo_rows if any(not c["tie"] for c in r["changes"])]
     tie_cols = sum(1 for r in loo_rows for c in r["changes"] if c["tie"])
     print(
@@ -2694,6 +2954,18 @@ def build_judges_stats(all_finals: list[dict], judges_ov: dict | None = None) ->
             "lowest": _top_with_ties(split_lo, 5, key=lambda r: r["spread"]),
         },
         "firstPerformer": first_perf_table,
+        "agreement": {
+            "years": agreement_years,
+            "adjacent": adjacent_rows,
+            "tiedTotals": adjacent_tied_totals,
+        },
+        "pairCareer": {
+            "minYears": PAIR_CAREER_MIN_YEARS,
+            "count": len(pair_rows),
+            "highest": pair_hi,
+            "lowest": pair_lo,
+        },
+        "trimmed": {"skipped": trimmed_skipped, "rows": trimmed_rows},
         # 5件+境界の同点。10件にすると98点の組が20件並んで読めなくなる
         "scoreExtremes": {
             "highest": _top_with_ties(highest, 5, key=lambda s: s["score"]),

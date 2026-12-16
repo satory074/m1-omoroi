@@ -103,3 +103,33 @@ test('審査員どうしの平均は、点を入れた組だけで数える', ()
   assert.equal(two.score2, 2)
   assert.equal(meanPairwise([cols[0]], [true, true, true, true]), null)
 })
+
+test('記録・統計の一致率(build_json.py)と、得点表の一致率(この関数)が全年で同じ数字になる', async () => {
+  // 2つの実装が食い違うと、得点表の「あなた」に審査員の点をそのまま入れたときの値と、記録・統計の表の値がずれる
+  const { readFileSync } = await import('node:fs')
+  const data = new URL('../../data/', import.meta.url)
+  const js = JSON.parse(readFileSync(new URL('judges_stats.json', data), 'utf8'))
+  let checked = 0
+  for (const y of js.byYear) {
+    const finals = JSON.parse(readFileSync(new URL(`finals/${y.year}.json`, data), 'utf8'))
+    const col = (raw) => {
+      const i = finals.judges.indexOf(raw)
+      assert.ok(i >= 0, `${y.year}: ${raw} が得点表に無い`)
+      return finals.firstRound.map((r) => r.scores[i])
+    }
+    const cols = y.judges.map((j) => col(j.name))
+    for (const [a, b, p] of y.pairs) {
+      assert.equal(pct(cols[a], cols[b]), p, `${y.year} ${y.judges[a].canonical}×${y.judges[b].canonical}`)
+      checked++
+    }
+    // 多数派との一致 = ほかの審査員の合計との一致
+    y.judges.forEach((j, k) => {
+      if (j.consensus == null) return
+      const rest = finals.firstRound.map((_, r) => cols.reduce((s, c, m) => (m === k ? s : s + c[r]), 0))
+      assert.equal(pct(cols[k], rest), j.consensus, `${y.year} ${j.canonical} の多数派との一致`)
+    })
+  }
+  // 全年の審査員の全組(人数 n の年は n(n−1)/2 組)を比べたこと
+  const expected = js.byYear.reduce((s, y) => s + (y.judges.length * (y.judges.length - 1)) / 2, 0)
+  assert.equal(checked, expected)
+})
