@@ -245,6 +245,42 @@
   color: var(--c-stage-gold);
 }
 
+/* 審査員名の下の「あなたとの一致率」。いちばん近い審査員(同率は全員)は金の札にする。
+   色だけに頼らず、地の塗りの有無でも分かるように */
+.ft-sim {
+  display: block;
+  margin: 0 auto;
+  width: fit-content;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-snug);
+  color: var(--c-on-stage-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ft-sim.is-closest {
+  background: var(--c-stage-gold);
+  color: var(--c-stage);
+}
+
+.ft-sim.is-placeholder {
+  visibility: hidden;
+}
+
+/* 表の上の要約1行(いちばん近い審査員と、審査員どうしの平均) */
+.finals-you-sim {
+  margin: 0;
+  font-size: var(--fs-2);
+  color: var(--c-on-stage-muted);
+}
+
+.finals-you-sim strong {
+  color: var(--c-stage-gold);
+}
+
 /* 行見出し: 順位 + コンビ名 + 印 */
 .finals-table.data-table tbody th {
   padding: var(--space-2) var(--space-3);
@@ -422,6 +458,11 @@
     writing-mode: vertical-rl;
     text-orientation: upright;
     letter-spacing: 0.05em;
+  }
+  /* 「100%」の金の札でも 34px の列を押し広げない(入れるたびに列幅が揺れないように) */
+  .ft-sim {
+    padding: 0 1px;
+    letter-spacing: -0.03em;
   }
   .ft-rowhead {
     gap: var(--space-2);
