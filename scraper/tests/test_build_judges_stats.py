@@ -1,4 +1,12 @@
-from m1scraper.build_json import build_judges_stats
+import random
+
+from m1scraper.build_json import (
+    _agreement_pct,
+    _pair_agreement,
+    attach_announced_judges,
+    build_judges_stats,
+    upcoming_judges,
+)
 
 OV = {
     "venues": {"2001": ["大阪", "札幌", "福岡"]},
@@ -178,7 +186,7 @@ def test_standardized_top_matches_final_round_size_and_ignores_rank_column():
     assert [c["name"] for c in std["actual"]] == ["A", "B"]
 
 
-def test_judge_sd_and_score_extremes():
+def test_influence_sums_to_100_and_score_extremes():
     y = _finals(
         2016,
         ["松本", "巨人"],
@@ -189,7 +197,9 @@ def test_judge_sd_and_score_extremes():
         ],
     )
     s = build_judges_stats([y], OV)
-    assert all(j["sd"] >= 0 for yr in s["byYear"] for j in yr["judges"])
+    # 合計点のばらつきへの寄与は、全員を足すと100%(1人ずつ小数1桁に丸めた誤差だけずれる)
+    [yr] = s["byYear"]
+    assert abs(sum(j["influence"] for j in yr["judges"]) - 100) <= 0.05 * len(yr["judges"])
     ex = s["scoreExtremes"]
     assert ex["highest"][0]["score"] == 97 and ex["lowest"][0]["score"] == 81
     assert min(e["score"] for e in ex["highest"]) >= max(e["score"] for e in ex["lowest"])
@@ -263,3 +273,117 @@ def test_each_judge_vote_is_the_final_row_listing_them():
     assert all(j["vote"] is None for j in by_year[2021])
     matsu = next(j for j in by_year[2020] if j["name"] == "松本")
     assert matsu["maxCombis"] == [{"name": "A", "combiId": 1, "rank": 2}]
+
+
+def test_announced_judges_only_before_the_final():
+    """発表済みの審査員は、その年の得点表が入るまでだけ出る。回数は得点表のある年の担当年数 + 1"""
+    row = [{"name": "A", "combiId": 1, "scores": [90, 80], "total": 170}]
+    y2024 = _finals(2024, ["松本", "巨人"], row)
+    announced = {"2025": {"final": ["松本人志", "オール巨人"], "playoff": ["X（コンビ）"]}}
+
+    s = build_judges_stats([y2024], OV)
+    up = upcoming_judges(announced, s, OV)
+    assert up["year"] == 2025
+    assert [(j["name"], j["nth"]) for j in up["final"]] == [("松本人志", 2), ("オール巨人", 2)]
+    assert up["samePrev"] is True
+
+    # 2025年の得点表が入ったら消える
+    s = build_judges_stats([y2024, _finals(2025, ["松本", "巨人"], row)], OV)
+    assert upcoming_judges(announced, s, OV) is None
+
+    # 日程はそのシーズンの年の決勝・敗者復活戦だけに足す
+    head = {"year": 2025, "rounds": {"final": [{"id": "1"}], "playoff": [{"id": "2"}], "semifinal": [{"id": "3"}]}}
+    attach_announced_judges(head, announced)
+    assert head["rounds"]["final"][0]["judges"] == ["松本人志", "オール巨人"]
+    assert head["rounds"]["playoff"][0]["judges"] == ["X（コンビ）"]
+    assert "judges" not in head["rounds"]["semifinal"][0]
+    other = {"year": 2024, "rounds": {"final": [{"id": "1"}]}}
+    attach_announced_judges(other, announced)
+    assert "judges" not in other["rounds"]["final"][0]
+
+
+def test_pair_agreement_is_symmetric_bounded_and_rounds_like_js():
+    """一致率(web/src/lib/agreement.ts と同じ定義): 入れ替えても同じ・同じ並びなら100%・0〜100%に収まる。
+    丸めは JS の Math.round と同じく .5 を切り上げる(得点表と記録・統計で同じ数字を出すため)"""
+    rnd = random.Random(7)
+    for _ in range(300):
+        n = rnd.randint(2, 10)
+        a = [rnd.choice([None, *range(85, 99)]) for _ in range(n)]
+        b = [rnd.randint(85, 98) for _ in range(n)]
+        ab = _pair_agreement(a, b)
+        assert ab == _pair_agreement(b, a)
+        if ab is not None:
+            assert 0 <= ab[0] <= 2 * ab[1]
+            assert 0 <= _agreement_pct(*ab) <= 100
+            assert _pair_agreement(a, a) == (2 * ab[1], ab[1])
+    assert _pair_agreement([90], [80]) is None
+    assert _agreement_pct(1, 4) == 13  # 12.5 → 13
+    assert _agreement_pct(3, 4) == 38  # 37.5 → 38
+
+
+def _three_judges(year, rows, final):
+    return _finals(year, ["松本", "巨人", "大吉"], rows, final)
+
+
+def test_agreement_consensus_pairs_and_rank_range():
+    """③の年ごとの表は審査員の組ごとに1つ・添字が judges に収まる。②は0〜100%。④は 1 ≦ 最良 ≦ 最悪 ≦ 組数"""
+    rows = [
+        {"name": "A", "combiId": 1, "rank": 1, "scores": [97, 95, 90], "total": 282},
+        {"name": "B", "combiId": 2, "rank": 2, "scores": [95, 96, 89], "total": 280},
+        {"name": "C", "combiId": 3, "rank": 3, "scores": [90, 91, 94], "total": 275},
+        {"name": "D", "combiId": 4, "rank": 4, "scores": [88, 89, 93], "total": 270},
+    ]
+    s = build_judges_stats([_three_judges(2016, rows, [{"name": "A", "combiId": 1}])], OV)
+    [yr] = s["byYear"]
+    k = len(yr["judges"])
+    assert len(yr["pairs"]) == k * (k - 1) // 2
+    assert all(0 <= a < k and 0 <= b < k and a != b and 0 <= p <= 100 for a, b, p in yr["pairs"])
+    assert all(0 <= j["consensus"] <= 100 for j in yr["judges"])
+    [ag] = s["agreement"]["years"]
+    assert ag["least"]["pct"] <= ag["mean"] <= ag["most"]["pct"]
+    for r in s["splitScores"]["highest"] + s["splitScores"]["lowest"]:
+        assert 1 <= r["rankBest"] <= r["rankWorst"] <= r["rows"]
+    # 大吉は A を 3位(90)、C を 1位(94)にした
+    a_row = next(r for r in s["splitScores"]["highest"] + s["splitScores"]["lowest"] if r["name"] == "A")
+    assert (a_row["rankBest"], a_row["rankWorst"]) == (1, 3)
+
+
+def test_adjacent_skips_tied_totals_and_counts_ties_as_half():
+    """⑦ 合計点が同点の隣り合う2組は数えない。逆にした割合は、同点にした審査員を半分に数える"""
+    rows = [
+        {"name": "A", "combiId": 1, "rank": 1, "scores": [95, 90, 92], "total": 277},
+        {"name": "B", "combiId": 2, "rank": 2, "scores": [92, 92, 90], "total": 274},
+        {"name": "C", "combiId": 3, "rank": 2, "scores": [90, 94, 90], "total": 274},
+        {"name": "D", "combiId": 4, "rank": 4, "scores": [85, 85, 85], "total": 255},
+    ]
+    s = build_judges_stats([_three_judges(2016, rows, [{"name": "A", "combiId": 1}])], OV)
+    adj = s["agreement"]
+    assert adj["tiedTotals"] == 1
+    by_pos = {a["pos"]: a for a in adj["adjacent"]}
+    # 1位と2位(A 277 と B 274): 巨人が逆(90<92)、大吉は 92>90 で同じ向き → 逆1人 / 3人 = 33%
+    assert by_pos[1]["pct"] == 33 and by_pos[1]["rows"][0]["reversed"] == [1]
+    # 2位と3位は同点なので無い。3位と4位(C と D)は全員同じ向き
+    assert 2 not in by_pos and by_pos[3]["pct"] == 0
+
+
+def test_trimmed_keeps_border_ties_apart():
+    """⑧ 最高点と最低点を外した合計で境目が同点なら tie にし、入れ替わりにも並びの変化にも数えない"""
+    rows = [
+        {"name": "A", "combiId": 1, "rank": 1, "scores": [99, 90, 90], "total": 279},
+        {"name": "B", "combiId": 2, "rank": 2, "scores": [92, 90, 88], "total": 270},
+        {"name": "C", "combiId": 3, "rank": 3, "scores": [91, 90, 80], "total": 261},
+    ]
+    # 外した合計(真ん中の1つ) A 90 / B 90 / C 90 → 上位1組の境目が同点
+    tie = _three_judges(2016, rows, [{"name": "A", "combiId": 1}])
+    flip_rows = [
+        {"name": "A", "combiId": 1, "rank": 1, "scores": [99, 88, 80], "total": 267},
+        {"name": "B", "combiId": 2, "rank": 2, "scores": [91, 90, 85], "total": 266},
+        {"name": "C", "combiId": 3, "rank": 3, "scores": [85, 84, 83], "total": 252},
+    ]
+    # 外した合計 A 88 / B 90 → B が入り A が外れる
+    flip = _three_judges(2017, flip_rows, [{"name": "A", "combiId": 1}])
+    tr = {r["year"]: r for r in build_judges_stats([tie, flip], OV)["trimmed"]["rows"]}
+    assert tr[2016]["tie"] and tr[2016]["added"] == [] and tr[2016]["dropped"] == []
+    assert not tr[2016]["orderChanged"]
+    assert [c["name"] for c in tr[2017]["added"]] == ["B"]
+    assert [c["name"] for c in tr[2017]["dropped"]] == ["A"]

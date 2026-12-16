@@ -8,6 +8,7 @@ import HistoryTable from './HistoryTable'
 import { fromRoster, useReveal } from '../lib/reveal'
 import { RevealButton, RevealRow } from './RevealCount'
 import ScrollNav, { type ScrollNavItem } from './ScrollNav'
+import { JudgePairMatrix } from './JudgeAgreement'
 import { finalsPath } from '../lib/paths'
 
 /** 連続年をまとめて表示する: [2001..2010, 2016..2023] → "2001〜2010・2016〜2023" */
@@ -25,6 +26,47 @@ function compressYears(years: number[]): string {
   return runs.join('・')
 }
 
+/**
+ * 得点表がまだ無い年(決勝の前)の、発表済みの決勝の審査員。通算記録の前に出し、決勝が終わって得点表が入れば消える。
+ * 名前を押すと下の「審査員ごとの推し」がその人に切り替わる(?judge= と、その見出しへの #judge-picks)
+ */
+export function JudgeUpcomingSection({ js }: { js: JudgesStats }) {
+  const [params] = useSearchParams()
+  const u = js.upcoming
+  if (!u) return null
+  // 推しの表は通算記録に居る人(得点表のある年に審査した人)だけ選べる。初めての審査員は文字だけ
+  const known = new Set(js.career.map((c) => c.name))
+  const picksOf = (name: string) => {
+    const p = new URLSearchParams(params)
+    p.set('judge', name)
+    return { search: `?${p}`, hash: 'judge-picks' }
+  }
+  return (
+    <>
+      <h2 className="section-title">{u.year}年 決勝の審査員</h2>
+      <p className="section-note">
+        {u.year}年の決勝の審査員として発表された{u.final.length}人です
+        {u.samePrev && u.prevYear != null ? `(${u.prevYear}年と同じ顔ぶれ)` : ''}。
+        「N回目」は、その人が決勝を審査するのが何回目か(このサイトにある決勝の得点表から数えています)。
+        名前を押すと、下の「審査員ごとの推し」にその人の年ごとの自己最高点と最終決戦の票が出ます。
+      </p>
+      <ul className="upcoming-judges">
+        {u.final.map((j) => (
+          <li key={j.name}>
+            {known.has(j.name) ? <Link to={picksOf(j.name)}>{j.name}</Link> : j.name}
+            <span className="upcoming-nth">{j.nth === 1 ? '初' : `${j.nth}回目`}</span>
+          </li>
+        ))}
+      </ul>
+      {u.playoff.length > 0 && (
+        <p className="section-note">
+          同じ日の敗者復活戦の審査員は、{u.playoff.join('・')}の{u.playoff.length}人です(敗者復活戦の審査はこのサイトの記録に入っていません)。
+        </p>
+      )}
+    </>
+  )
+}
+
 /** 審査員の通算記録(記録・統計の「審査員」タブ) */
 export function JudgeCareerSection({ js }: { js: JudgesStats }) {
   const reveal = useReveal()
@@ -35,6 +77,7 @@ export function JudgeCareerSection({ js }: { js: JudgesStats }) {
         審査員名は年により表記が違うため名寄せして通算(担当年数順)。
         点差 = 自分の点からその組への審査員平均点を引いた値の平均で、マイナスほど辛口・プラスほど甘口。
         最高点/最低点はその組に対して審査員の中で最高/最低の点を付けた回数(同点は全員に計上)。
+        多数派との一致 = その審査員の点の順番と、同じ年のほかの審査員の合計点の順番の一致率(2組ずつ上下を比べた割合。でたらめなら約50%、下の「審査員の意見はどれだけそろったか」と同じ数え方)。低いほど独自の順番を付けた審査員です。
         見る目 = 最終決戦で優勝コンビに投票した回数/投票機会。2001年の会場票(大阪・札幌・福岡)は含まない。
         最高点・最低点・見る目の数字を押すと、その組が出ます。
       </p>
@@ -45,6 +88,7 @@ export function JudgeCareerSection({ js }: { js: JudgesStats }) {
               <th scope="col">担当</th>
               <th scope="col">採点数</th>
               <th scope="col">点差</th>
+              <th scope="col">多数派との一致</th>
               <th scope="col">最高点</th>
               <th scope="col">最低点</th>
               <th scope="col">見る目</th>
@@ -61,6 +105,7 @@ export function JudgeCareerSection({ js }: { js: JudgesStats }) {
                   </td>
                   <td className="no">{c.scored}組</td>
                   <td className="no">{c.avgDiff != null ? (c.avgDiff > 0 ? `+${c.avgDiff.toFixed(2)}` : c.avgDiff.toFixed(2)) : '—'}</td>
+                  <td className="no">{c.consensus != null ? `${c.consensus}%` : '—'}</td>
                   <td className="no">
                     <RevealButton reveal={reveal} row={c.name} col="top" label={`${c.name}が最高点を付けた`} count={c.topCount} unit="回" />
                   </td>
@@ -81,7 +126,7 @@ export function JudgeCareerSection({ js }: { js: JudgesStats }) {
                 <RevealRow
                   reveal={reveal}
                   row={c.name}
-                  colSpan={7}
+                  colSpan={8}
                   content={(col) =>
                     col === 'top'
                       ? { title: `${c.name}が審査員の中で最高点を付けた組`, items: fromRoster(js.roster, c.topRows), unit: '回' }
@@ -155,9 +200,12 @@ export function JudgesYearlySection({ js }: { js: JudgesStats }) {
         平均差 = その審査員の平均点 − その年の審査員全体の平均点。最高点回数/最低点回数はその組に対して
         審査員の中で最高/最低の点を付けた回数(同点は全員に計上)。
         自己最高点/自己最低点 = その審査員がその年に最も高く/低く評価した組(同点は全組)で、
-        「王者」の印はその年の優勝コンビ。点の幅 = その審査員の最低点〜最高点、標準偏差 = 組ごとの点のばらつき。
-        ばらつきの大きい審査員ほど、組の間に大きな点差を付けるので、合計点の順位を動かす力が大きくなります。
-        {venueNote && ` ${year}年の会場票(${venueNote.join('・')})は集計に含まない。`}
+        「王者」の印はその年の優勝コンビ。点の幅 = その審査員の最低点〜最高点。
+        影響力 = その年の合計点のばらつきのうち、その審査員の点が生んだ分で、全員を足すと100%(均等なら1人あたり 100%÷人数)。
+        組の間に大きな点差を付ける審査員ほど、合計点の順位を動かす力が大きくなります。
+        多数派との一致 = その審査員の点の順番と、ほかの審査員の合計点の順番の一致率(でたらめなら約50%)。
+        {venueNote &&
+          ` ${year}年の会場票(${venueNote.join('・')})は審査員の行に入れない${yearRow?.venueInfluence != null ? `(合計点のばらつきの${Math.round(yearRow.venueInfluence)}%は会場票の分)` : ''}。`}
       </p>
       <ScrollNav label="年" variant="pills" items={yearItems} />
       {yearRow && (
@@ -168,7 +216,8 @@ export function JudgesYearlySection({ js }: { js: JudgesStats }) {
                 <th scope="col">平均点</th>
                 <th scope="col">平均差</th>
                 <th scope="col">点の幅</th>
-                <th scope="col">標準偏差</th>
+                <th scope="col">影響力</th>
+                <th scope="col">多数派との一致</th>
                 <th scope="col">最高点回数</th>
                 <th scope="col">最低点回数</th>
                 <th scope="col">自己最高点</th>
@@ -187,7 +236,8 @@ export function JudgesYearlySection({ js }: { js: JudgesStats }) {
                       <td className="no">
                         {j.min}〜{j.max}
                       </td>
-                      <td className="no">{j.sd.toFixed(2)}</td>
+                      <td className="no">{j.influence != null ? `${Math.round(j.influence)}%` : '—'}</td>
+                      <td className="no">{j.consensus != null ? `${j.consensus}%` : '—'}</td>
                       <td className="no">
                         <RevealButton reveal={reveal} row={`${year}:${j.name}`} col="top" label={`${year}年に${j.canonical}が最高点を付けた`} count={j.top} unit="回">
                           {j.top}回
@@ -204,7 +254,7 @@ export function JudgesYearlySection({ js }: { js: JudgesStats }) {
                     <RevealRow
                       reveal={reveal}
                       row={`${year}:${j.name}`}
-                      colSpan={9}
+                      colSpan={10}
                       content={(col) => ({
                         title: `${year}年に${j.canonical}が審査員の中で${col === 'top' ? '最高点' : '最低点'}を付けた組`,
                         items: names(col === 'top' ? j.topRows : j.lowRows),
@@ -217,6 +267,7 @@ export function JudgesYearlySection({ js }: { js: JudgesStats }) {
           </HistoryTable>
       )}
       {yearRow && <p className="legend">審査員全体の平均点: {yearRow.judgeMean.toFixed(1)}</p>}
+      {yearRow && <JudgePairMatrix yearRow={yearRow} />}
 
       <h2 className="section-title">最終決戦の得票(満場一致と接戦)</h2>
       <p className="section-note">
@@ -282,7 +333,10 @@ export function JudgePicksSection({ js }: { js: JudgesStats }) {
     .flatMap((y) => y.judges.filter((j) => j.canonical === judge).map((j) => ({ year: y.year, j })))
   return (
     <>
-      <h2 className="section-title">審査員ごとの推し(1本目の最高点と最終決戦の票)</h2>
+      {/* id は先頭の「決勝の審査員」の名前から飛んでくる先(目次の自動の id より先に付けておく) */}
+      <h2 className="section-title" id="judge-picks">
+        審査員ごとの推し(1本目の最高点と最終決戦の票)
+      </h2>
       <p className="section-note">
         その審査員が1本目で一番高い点を付けた組(同点は全組)と、最終決戦で票を入れた組。
         「合計N位」はその組の1本目の合計点の順位で、1位ならほかの審査員も高く付けた組、下の順位ならその審査員が特に推した組です。
@@ -525,6 +579,7 @@ function SplitTable({ caption, rows }: { caption: string; rows: SplitScore[] }) 
           <th scope="col">割れ具合</th>
           <th scope="col">最高点</th>
           <th scope="col">最低点</th>
+          <th scope="col">審査員内の順位</th>
           <th scope="col">1本目の順位</th>
         </tr>
       </thead>
@@ -543,6 +598,9 @@ function SplitTable({ caption, rows }: { caption: string; rows: SplitScore[] }) 
             </td>
             <td>
               {r.minScore}点<span className="cell-note">{r.minJudges.join('・')}</span>
+            </td>
+            <td className="no">
+              {r.rankBest}位〜{r.rankWorst}位<span className="cell-note">{r.rows}組中</span>
             </td>
             <td className="no">{r.rank != null ? `${r.rank}位` : '—'}</td>
           </tr>
@@ -564,6 +622,7 @@ export function JudgeSplitSection({ js }: { js: JudgesStats }) {
         (甘い・辛い・点の幅の違いを消すため)、組ごとに審査員の間でのばらつき(標準偏差)を測りました。
         0なら全員が同じ評価で、大きいほど審査員によって評価が分かれたネタです。
         比べる目安: 1本目の全{count}組の平均は{mean.toFixed(2)}です。2001年の会場票は個人の点ではないので除きます。
+        審査員内の順位 = 各審査員がその組を自分の点の中で何位にしたかの、いちばん良い順位〜いちばん悪い順位(同点は同順位。決勝の得点表の (N) と同じ)。
       </p>
       <h3 className="chart-small-title">評価が割れたネタ</h3>
       <SplitTable caption="審査員の評価が割れたネタ" rows={highest} />

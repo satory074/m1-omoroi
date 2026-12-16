@@ -13,8 +13,10 @@ import {
   JudgeScoreExtremesSection,
   JudgeSplitSection,
   JudgeStandardizedSection,
+  JudgeUpcomingSection,
   JudgesYearlySection,
 } from '../components/JudgesRecords'
+import { JudgeAgreementSection, JudgePairsSection, JudgeTrimmedSection } from '../components/JudgeAgreement'
 import PageToc from '../components/PageToc'
 import { ErrorState, Loading } from '../components/PageState'
 import RecordsExplorer from '../components/RecordsExplorer'
@@ -118,11 +120,15 @@ function JudgesTab() {
       <Loaded q={q}>
         {(js) => (
           <>
+            <JudgeUpcomingSection js={js} />
             <JudgeCareerSection js={js} />
             <JudgesYearlySection js={js} />
+            <JudgeAgreementSection js={js} />
+            <JudgePairsSection js={js} />
             <JudgePicksSection js={js} />
             <JudgeStandardizedSection js={js} />
             <JudgeLeaveOneOutSection js={js} />
+            <JudgeTrimmedSection js={js} />
             <JudgeSplitSection js={js} />
             <JudgeFirstPerformerSection js={js} />
             <JudgeScoreExtremesSection js={js} />
