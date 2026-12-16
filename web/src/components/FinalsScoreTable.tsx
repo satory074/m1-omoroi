@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 
+import { agreementPct, meanPairwise, pairAgreement } from '../lib/agreement'
 import { MY_SCORE_DEFAULT, clampMyScore, loadMyScores, saveMyScores } from '../lib/myScores'
 import { useHydrated } from '../lib/useHydrated'
 import { competitionRanksOf } from '../lib/rank'
@@ -24,6 +25,48 @@ interface SortState {
 function scoreClass(score: number | null | undefined): string {
   if (typeof score !== 'number') return ''
   return score >= 90 ? 'gold' : ''
+}
+
+/** あなたと各審査員の一致率の状態。none=未入力 / one=1組だけ / flat=点が全部同じ / ready=出せる */
+type Similarity =
+  | { state: 'none' | 'one' | 'flat' }
+  | {
+      state: 'ready'
+      /** judges と同じ並びの整数%(その列に比べられる組が無ければ null) */
+      pcts: (number | null)[]
+      /** いちばん近い審査員の添字(同率は全員) */
+      closest: Set<number>
+      best: number
+      /** あなたが点を入れた組だけで数えた、審査員どうしの一致率(列が2本未満なら null) */
+      mean: number | null
+    }
+
+/** 名前を「・」でつなぐ。全員が同率なら「審査員の全員」 */
+function closestLabel(judges: string[], closest: Set<number>): string {
+  if (judges.length > 1 && closest.size === judges.length) return '審査員の全員'
+  return judges.filter((_, i) => closest.has(i)).join('・')
+}
+
+/** 審査員名の下の一致率。いちばん近い審査員は金の札にする(色だけに頼らず、地の塗りで分かるように) */
+function JudgeSimilarity({ similarity, index }: { similarity: Similarity; index: number }) {
+  if (similarity.state === 'flat') {
+    return (
+      <span className="ft-sim" aria-hidden="true">
+        —
+      </span>
+    )
+  }
+  if (similarity.state !== 'ready') return null
+  const pct = similarity.pcts[index]
+  if (pct === null) return null
+  const closest = similarity.closest.has(index)
+  return (
+    <span className={`ft-sim${closest ? ' is-closest' : ''}`}>
+      <span className="sr-only">あなたとの一致 </span>
+      {pct}%
+      {closest && <span className="sr-only">(いちばん近い)</span>}
+    </span>
+  )
 }
 
 /** localStorage 上での組の同定キー。combiId は全21年の firstRound 全行で non-null だが、
@@ -101,6 +144,28 @@ export default function FinalsScoreTable({ finals }: Props) {
   )
   // あなた列の列内順位。審査員列と同じく youEnabled には依存しない
   const rankInMy = useMemo(() => competitionRanksOf(myList), [myList])
+
+  // あなたと各審査員の一致率(lib/agreement.ts)。合計に入れるかのチェックや並べ替えとは関係させない。
+  // 2組以上に点が入るまでは比べる組み合わせが無い。点が全部同じだと順番の好みが無いので出さない
+  const similarity = useMemo((): Similarity => {
+    const filled = myList.filter((v): v is number => typeof v === 'number')
+    if (filled.length === 0) return { state: 'none' }
+    if (filled.length === 1) return { state: 'one' }
+    if (filled.every((v) => v === filled[0])) return { state: 'flat' }
+    const cols = judges.map((_, j) => rows.map((r) => (r.scores ?? [])[j]))
+    const pcts = cols.map((col) => {
+      const r = pairAgreement(myList, col)
+      return r ? agreementPct(r) : null
+    })
+    const valid = pcts.filter((p): p is number => p !== null)
+    const best = valid.length > 0 ? Math.max(...valid) : 0
+    const closest = new Set(pcts.flatMap((p, i) => (p !== null && p === best ? [i] : [])))
+    const mean = meanPairwise(
+      cols,
+      myList.map((v) => typeof v === 'number'),
+    )
+    return { state: 'ready', pcts, closest, best, mean: mean ? agreementPct(mean) : null }
+  }, [myList, rows, judges])
 
   // 表示順(元配列は破壊せずindex配列を並べ替え)。タイブレークは公式順位→登場順
   const displayOrder = useMemo(() => {
@@ -255,6 +320,21 @@ export default function FinalsScoreTable({ finals }: Props) {
           </button>
         </div>
       </div>
+      {/* 事前描画の HTML では点が未入力なので「none」の文になる。hydrate の最初の描画も同じ */}
+      <p className="finals-you-sim">
+        {similarity.state === 'none' && '2組以上に点を入れると、各審査員との一致率が審査員名の下に出ます。'}
+        {similarity.state === 'one' && 'あと1組に点を入れると、各審査員との一致率が出ます。'}
+        {similarity.state === 'flat' && '点に差を付けると、各審査員との一致率が出ます。'}
+        {similarity.state === 'ready' && similarity.closest.size > 0 && (
+          <>
+            あなたにいちばん近いのは <strong>{closestLabel(judges, similarity.closest)}</strong>
+            (一致 {similarity.best}%、{myFilledCount}/{rows.length}組で比較)。
+            {similarity.mean !== null && (
+              <>同じ組での審査員どうしの平均は {similarity.mean}%(でたらめに付けると 50%)。</>
+            )}
+          </>
+        )}
+      </p>
       <TableRegion caption={`${finals.year}年 決勝 1本目(ファーストラウンド)の得点`} captionHidden className="finals-table">
         <thead>
           <tr>
@@ -279,6 +359,7 @@ export default function FinalsScoreTable({ finals }: Props) {
                   <span className="ft-judge-name">{j}</span>
                   <span aria-hidden="true">{arrow(i)}</span>
                 </button>
+                <JudgeSimilarity similarity={similarity} index={i} />
               </th>
             ))}
             <th scope="col" aria-sort={ariaSort('you')} className={`ft-judge ft-you${youEnabled ? '' : ' is-off'}`}>
@@ -290,6 +371,12 @@ export default function FinalsScoreTable({ finals }: Props) {
                 <span className="ft-judge-name">あなた</span>
                 <span aria-hidden="true">{arrow('you')}</span>
               </button>
+              {/* 審査員の見出しに一致率が出ている間は、同じ高さの空きを置いて名前の高さをそろえる */}
+              {(similarity.state === 'ready' || similarity.state === 'flat') && (
+                <span className="ft-sim is-placeholder" aria-hidden="true">
+                  —
+                </span>
+              )}
             </th>
             <th scope="col" aria-sort={ariaSort('total')} className="ft-sort-col ft-total-col">
               <button type="button" className="th-sort" onClick={() => clickSort('total')}>
