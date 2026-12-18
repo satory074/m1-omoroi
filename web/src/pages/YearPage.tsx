@@ -28,6 +28,7 @@ import {
 } from '../lib/api'
 import { NARROW_QUERY } from '../lib/breakpoints'
 import { m1LimitYears } from '../lib/eligibility'
+import { isLiveFinalYear } from '../lib/liveFinal'
 import { useLikes } from '../lib/likes'
 import { likeKey } from '../lib/likesCodec'
 import { OFFICIAL_CHANNEL_URL, combiVideos, playlistUrl } from '../lib/officialVideos'
@@ -791,6 +792,12 @@ export default function YearPage() {
       {meta?.finalsYears.includes(year) && (
         <Link className="year-finals-link" to={finalsPath(year)}>
           決勝の得点表
+        </Link>
+      )}
+      {/* 得点表がまだ無い年は、決勝の放送を見ながら採点するページへ(lib/liveFinal.ts。要約は HTML に入っている) */}
+      {meta && isLiveFinalYear(meta, year, summary) && (
+        <Link className="year-finals-link" to={finalsPath(year)}>
+          決勝を採点する
         </Link>
       )}
     </div>

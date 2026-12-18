@@ -1,13 +1,12 @@
-import { useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useMemo, useState } from 'react'
 
 import { agreementPct, meanPairwise, pairAgreement } from '../lib/agreement'
-import { MY_SCORE_DEFAULT, clampMyScore, loadMyScores, saveMyScores } from '../lib/myScores'
-import { useHydrated } from '../lib/useHydrated'
+import { myScoreKey } from '../lib/myScores'
 import { competitionRanksOf } from '../lib/rank'
-import type { MyScores } from '../lib/myScores'
-import type { FinalsFile, FinalsScore } from '../lib/types'
+import { useMyScores } from '../lib/useMyScores'
+import type { FinalsFile } from '../lib/types'
 import CombiLink from './CombiLink'
+import MyScoreInput from './MyScoreInput'
 import TableRegion from './TableRegion'
 
 interface Props {
@@ -69,10 +68,6 @@ function JudgeSimilarity({ similarity, index }: { similarity: Similarity; index:
   )
 }
 
-/** localStorage 上での組の同定キー。combiId は全21年の firstRound 全行で non-null だが、
- *  将来 null が来た場合はコンビ名(同一年内で一意)へ退避する */
-const rowKeyOf = (row: FinalsScore): string => (row.combiId != null ? `#${row.combiId}` : row.name)
-
 export default function FinalsScoreTable({ finals }: Props) {
   const judges = finals.judges
   const rows = finals.firstRound
@@ -96,24 +91,14 @@ export default function FinalsScoreTable({ finals }: Props) {
   // 「あなた」列の集計ON/OFF。enabled 配列には混ぜない —
   // setAll が judges.length 長の配列を作り直すため、混ぜると全選択/全解除の瞬間に要素が落ちる
   const [youEnabled, setYouEnabled] = useState(true)
-  // あなたがつけた点数。FinalsPage が key={finals.year} で再マウントするので初期化時に読める。
-  // その年の出場組に無い古いキー(データ修正で消えた組)はここで捨てる。
-  // 事前描画した HTML を引き継ぐ(hydrate)ときは、最初の描画を HTML と同じ「未入力」にし、
-  // 引き継いだ直後(hydrated が true になった描画)に端末の点数を読む。保存は入力の操作のときだけなので消えない
-  const hydrated = useHydrated()
-  const [myScores, setMyScores] = useState<MyScores>(() =>
-    hydrated ? loadMyScores(finals.year, rows.map(rowKeyOf)) : {},
-  )
-  const [scoresLoaded, setScoresLoaded] = useState(hydrated)
-  if (hydrated && !scoresLoaded) {
-    setScoresLoaded(true)
-    setMyScores(loadMyScores(finals.year, rows.map(rowKeyOf)))
-  }
+  // あなたがつけた点数(読み込み・保存・入力の操作は lib/useMyScores.ts)。FinalsPage が key={finals.year} で
+  // 再マウントするので年ごとに読み直す。その年の出場組に無い古いキー(データ修正で消えた組)は読むときに捨てる
+  const { myScores, setScore, clearAll, inputRef, onKeyDown } = useMyScores(finals.year, rows.map(myScoreKey))
   // null=既定(再計算順位の昇順)
   const [sort, setSort] = useState<SortState | null>(null)
 
   // rows と同じ並びに直したあなたの点数。未入力は undefined
-  const myList = useMemo(() => rows.map((r) => myScores[rowKeyOf(r)]), [rows, myScores])
+  const myList = useMemo(() => rows.map((r) => myScores[myScoreKey(r)]), [rows, myScores])
   const myFilledCount = myList.filter((v) => typeof v === 'number').length
 
   const selectedCount = enabled.filter(Boolean).length
@@ -211,10 +196,6 @@ export default function FinalsScoreTable({ finals }: Props) {
         ),
     [rows],
   )
-  const inputsRef = useRef<(HTMLInputElement | null)[]>([])
-  // 常に最新の採点を指すref。commitMyScores だけが myScores を書き換えるので state と同期する。
-  // 同一tick内にキー操作が連続しても、再レンダー前の古いクロージャ値で上書きしないために使う
-  const myScoresRef = useRef(myScores)
 
   function toggleJudge(i: number) {
     setEnabled((prev) => prev.map((v, idx) => (idx === i ? !v : v)))
@@ -223,59 +204,6 @@ export default function FinalsScoreTable({ finals }: Props) {
   // 「あなたの採点だけの合計・順位」が見られる
   function setAll(value: boolean) {
     setEnabled(judges.map(() => value))
-  }
-  // 保存は state 更新と同時に行う。updater 関数の中で保存すると StrictMode で二重に走るため、
-  // 現在の myScores から次の値を組み立ててからまとめて反映する
-  function commitMyScores(next: MyScores) {
-    myScoresRef.current = next
-    setMyScores(next)
-    saveMyScores(finals.year, next)
-  }
-  function changeMyScore(key: string, raw: string) {
-    const digits = raw.replace(/[^0-9]/g, '').slice(0, 3)
-    const next = { ...myScoresRef.current }
-    // 空文字=未入力。0点をつけた状態とは区別する
-    if (digits === '') delete next[key]
-    else next[key] = clampMyScore(Number(digits))
-    commitMyScores(next)
-  }
-  function clearMyScores() {
-    if (!window.confirm('あなたがつけた点数をすべて消します。よろしいですか?')) return
-    commitMyScores({})
-  }
-  function onMyScoreKeyDown(e: ReactKeyboardEvent<HTMLInputElement>, key: string, rowIndex: number) {
-    // ↑↓で1点ずつ増減(type=text にしてスピナーを捨てた代わり)。未入力なら90点から始める
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      e.preventDefault()
-      const cur = myScoresRef.current[key]
-      const nextVal =
-        typeof cur === 'number'
-          ? clampMyScore(cur + (e.key === 'ArrowUp' ? 1 : -1))
-          : MY_SCORE_DEFAULT
-      commitMyScores({ ...myScoresRef.current, [key]: nextVal })
-      return
-    }
-    // Enterで次の組へ。合計順の表示は入力のたびに変わるので出番順で送る
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      const pos = entryOrder.indexOf(rowIndex)
-      const nextIdx = pos >= 0 ? entryOrder[pos + 1] : undefined
-      const nextInput = nextIdx != null ? inputsRef.current[nextIdx] : null
-      if (nextInput) {
-        nextInput.focus()
-        nextInput.select()
-      } else {
-        e.currentTarget.blur()
-      }
-      return
-    }
-    // Escでそのセルを取り消す(controlled input ではブラウザ既定の「元に戻す」が効かないため)
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      const next = { ...myScoresRef.current }
-      delete next[key]
-      commitMyScores(next)
-    }
   }
   // 3状態: 別列→desc / 同列desc→asc / 同列asc→クリア(既定へ)。出番順のみasc起点
   function clickSort(key: SortKey) {
@@ -315,7 +243,7 @@ export default function FinalsScoreTable({ finals }: Props) {
           <span className="finals-count finals-my-count">
             あなたの採点 {myFilledCount}/{rows.length}組
           </span>
-          <button type="button" className="button button-small" onClick={clearMyScores} disabled={myFilledCount === 0}>
+          <button type="button" className="button button-small" onClick={clearAll} disabled={myFilledCount === 0}>
             あなたの採点を消す
           </button>
         </div>
@@ -390,7 +318,7 @@ export default function FinalsScoreTable({ finals }: Props) {
           {displayOrder.map((i) => {
             const row = rows[i]
             const scores = row.scores ?? []
-            const key = rowKeyOf(row)
+            const key = myScoreKey(row)
             const my = myList[i]
             const finalist = isFinalist(row)
             return (
@@ -427,22 +355,12 @@ export default function FinalsScoreTable({ finals }: Props) {
                   )
                 })}
                 <td className={`ft-score ft-my ${typeof my === 'number' ? '' : 'is-empty'} ${youEnabled ? scoreClass(my) : 'is-off'}`}>
-                  <input
-                    ref={(el) => {
-                      inputsRef.current[i] = el
-                    }}
-                    className="ft-my-input"
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={3}
-                    autoComplete="off"
-                    placeholder="–"
-                    value={typeof my === 'number' ? String(my) : ''}
-                    onChange={(e) => changeMyScore(key, e.target.value)}
-                    onKeyDown={(e) => onMyScoreKeyDown(e, key, i)}
-                    onFocus={(e) => e.currentTarget.select()}
-                    aria-label={`${row.name} にあなたがつける点数(0〜100)`}
+                  <MyScoreInput
+                    name={row.name}
+                    value={my}
+                    inputRef={inputRef(i)}
+                    onChange={(raw) => setScore(key, raw)}
+                    onKeyDown={(e) => onKeyDown(e, key, i, entryOrder)}
                   />
                   {typeof my === 'number' && <span className="ft-rank-in">({rankInMy[i]})</span>}
                 </td>

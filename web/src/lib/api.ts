@@ -57,6 +57,9 @@ export const QUERY = {
   peopleStats: { key: ['people-stats'], file: 'people_stats.json' },
   finals: (year: number) => ({ key: ['finals', year], file: `finals/${year}.json` }),
   yearSummary: (year: number) => ({ key: ['year-summary', year], file: `years/${year}.summary.json` }),
+  /** 公式日程(その時のシーズン1年分)と、回戦ごとの出番順。決勝の放送中のページだけが HTML に埋め込む */
+  schedule: { key: ['schedule'], file: 'schedule.json' },
+  scheduleRound: (round: RoundKey) => ({ key: ['schedule-round', round], file: `schedule/${round}.json` }),
   /** 1組分。ファイルは100分割の束(file)だが、キャッシュに入るのはその組の記録だけ(無ければ null) */
   combi: (id: number) => ({ key: ['combi', id], file: `combi/${id % 100}.json` }),
 } as const
@@ -130,20 +133,22 @@ export function useOfficialVideos() {
   })
 }
 
-/** M-1公式サイトの準々決勝以降の日程(約1KB gz)。無いときは null で、日程を出さないだけになる */
-export function useSchedule() {
+/** M-1公式サイトの1回戦〜決勝の日程(約3KB gz)。無いときは null で、日程を出さないだけになる */
+export function useSchedule(enabled = true) {
   return useQuery({
-    queryKey: ['schedule'],
-    queryFn: () => fetchJsonOrNull<ScheduleFile>('schedule.json'),
+    queryKey: QUERY.schedule.key,
+    queryFn: () => fetchJsonOrNull<ScheduleFile>(QUERY.schedule.file),
+    enabled,
     ...STATIC,
   })
 }
 
 /** その回戦の会場ごとの出番順(data/schedule/{回戦}.json)。1回戦は約30KB(gzip)あるので、その回戦を開いたときだけ */
 export function useScheduleRound(round: RoundKey | null) {
+  const q = QUERY.scheduleRound(round ?? 'first')
   return useQuery({
-    queryKey: ['schedule-round', round],
-    queryFn: () => fetchJsonOrNull<ScheduleRoundFile>(`schedule/${round}.json`),
+    queryKey: round === null ? ['schedule-round', null] : q.key,
+    queryFn: () => fetchJsonOrNull<ScheduleRoundFile>(q.file),
     enabled: round !== null,
     ...STATIC,
   })

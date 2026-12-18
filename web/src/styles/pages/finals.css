@@ -85,7 +85,7 @@
 
 .finals-votes li {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 72px;
+  grid-template-columns: 64px minmax(0, 1fr) 72px auto;
   gap: var(--space-3);
   align-items: baseline;
   padding: var(--space-3) 0;
@@ -122,6 +122,104 @@
 
 .finals-votes .is-champion .finals-votes-count {
   color: var(--c-stage-gold);
+}
+
+/* 最終決戦の「あなたの1票」(MyFinalVote.tsx)。押した組は金地(色だけでなく塗りと文字でも分かるように) */
+.my-vote {
+  align-self: center;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1.5px solid var(--c-stage-line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--c-on-stage);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-bold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.my-vote:hover {
+  border-color: var(--c-stage-gold);
+}
+
+.my-vote.is-on {
+  background: var(--c-stage-gold);
+  border-color: var(--c-stage-gold);
+  color: var(--c-stage);
+}
+
+.finals-my-vote {
+  margin: var(--space-3) 0 0;
+  font-size: var(--fs-2);
+  color: var(--c-on-stage-muted);
+}
+
+.finals-my-vote strong {
+  color: var(--c-stage-gold);
+}
+
+/* ---------- 得点表がまだ無い年の決勝(LiveFinals.tsx。放送を見ながら採点する) ---------- */
+.finals-live-venue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--c-stage-line);
+  font-weight: var(--fw-bold);
+}
+
+.finals-live-note {
+  margin: 0;
+  max-width: 48em;
+  font-size: var(--fs-2);
+  color: var(--c-on-stage-muted);
+}
+
+/* 「敗者復活」の行で勝ち上がった組を選ぶ欄 */
+.finals-live-select {
+  max-width: 100%;
+  min-height: var(--tap-comfort);
+  padding: 0 var(--space-2);
+  border: 1.5px solid var(--c-stage-gold);
+  border-radius: var(--radius-s);
+  background: var(--c-stage-3);
+  color: var(--c-on-stage);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-bold);
+}
+
+/* 列が3つだけなので、得点表のように横いっぱいには伸ばさない */
+.finals-table.finals-live-table.data-table {
+  min-width: 0;
+}
+
+.ft-live-final-col {
+  font-size: var(--fs-2);
+}
+
+.ft-live-final {
+  text-align: center;
+}
+
+.ft-live-final .ft-check {
+  min-height: var(--tap-comfort);
+  margin: 0;
+}
+
+.ft-live-final input:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+/* 最終決戦の1票: 組の名前とボタンだけ */
+.finals-live-votes {
+  max-width: 32em;
+}
+
+.finals-live-votes li {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .finals-help ul {
@@ -446,7 +544,11 @@
     font-size: var(--fs-7);
   }
   .finals-votes li {
-    grid-template-columns: 52px minmax(0, 1fr) 56px;
+    grid-template-columns: 52px minmax(0, 1fr) 56px auto;
+    gap: var(--space-2);
+  }
+  .finals-live-votes li {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .finals-table.data-table {
     border-spacing: 2px;
@@ -513,5 +615,17 @@
   .finals-table.data-table tbody td.ft-total {
     font-size: var(--fs-3);
     padding: 0 var(--space-2);
+  }
+  /* 放送中の表(LiveFinals)は列が3つだけなので、名前の列を狭めず、見出しも横書きのまま
+     (狭めると「敗者復活」の行の選ぶ欄が点の欄にはみ出す) */
+  .finals-live-table.data-table tbody th[scope='row'] {
+    width: auto;
+    max-width: none;
+  }
+  .finals-live-table .ft-judge {
+    min-width: 52px;
+  }
+  .finals-live-table .ft-judge-name {
+    writing-mode: horizontal-tb;
   }
 }

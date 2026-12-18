@@ -8,7 +8,8 @@
 // 書き出すもの:
 //   dist/index.html、dist/{years,finals}/{年}/index.html、dist/stats/{テーマ}/index.html、
 //   dist/combi/{id}/index.html(最高到達が準々決勝以上の組) … 事前描画したページ
-//   dist/years/index.html・dist/finals/index.html … 最新の年へ転送するだけのページ(noindex。ヘッダーのナビの先)
+//   dist/years/index.html・dist/finals/index.html … 最新の年へ転送するだけのページ(noindex。ヘッダーのナビの先。
+//                   決勝は、得点表がまだ無い年の放送中のページがあればその年へ)
 //   dist/404.html … 中身が空の殻(noindex・canonical なし)。コンビ詳細など事前描画していない URL はこれが描く。
 //                   トップの HTML を写すと、知らない URL で一瞬トップの中身が出て hydrate も食い違うので必ず殻にする
 //   dist/sitemap.xml … 事前描画したページ全部(noindex は載せない)
@@ -24,7 +25,7 @@ if (!existsSync(join(dist, 'index.html')) || !existsSync(ssrEntry)) {
   process.exit(1)
 }
 
-const { listPages, render, pageUrl, SITE_URL } = await import(pathToFileURL(ssrEntry).href)
+const { listPages, render, pageUrl, finalsLanding, SITE_URL } = await import(pathToFileURL(ssrEntry).href)
 const template = readFileSync(join(dist, 'index.html'), 'utf8')
 const manifestPath = join(dist, '.vite', 'manifest.json')
 const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {}
@@ -135,9 +136,15 @@ const favicon = template.match(/<link rel="icon"[^>]*>/)?.[0] ?? ''
 // 戻りリンクのバーは App.tsx と同じ文言・リンク先(正準仕様: basecamp/docs/app-backlink.md)
 const backlink =
   '<nav class="app-backlink-bar" aria-label="サイト間ナビゲーション"><a href="https://satory074.com/apps/" target="_blank" rel="noopener" aria-label="satory074 のほかのアプリ一覧を新しいタブで開く">satory074 のほかのアプリ <span aria-hidden="true">↗</span></a></nav>'
+// 決勝は、得点表がまだ無い最新の年に決勝進出が決まっていれば、その年(放送を見ながら採点するページ)へ。
+// 決めるのは画面の LatestRedirect と同じ関数(src/lib/liveFinal.ts)
+const finalsYear = finalsLanding(readData)
+const finalsLabel = meta.finalsYears.includes(finalsYear)
+  ? `M-1グランプリ${finalsYear}の決勝の得点`
+  : `M-1グランプリ${finalsYear}の決勝`
 const redirects = [
   { path: '/years/', to: `/years/${meta.latestYear}/`, label: `M-1グランプリ${meta.latestYear}の結果` },
-  { path: '/finals/', to: `/finals/${meta.finalsYears.at(-1)}/`, label: `M-1グランプリ${meta.finalsYears.at(-1)}の決勝の得点` },
+  { path: '/finals/', to: `/finals/${finalsYear}/`, label: finalsLabel },
 ]
 for (const r of redirects) {
   const target = `${base}${r.to.slice(1)}`
