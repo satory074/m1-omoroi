@@ -46,10 +46,16 @@ export function nextVenue(
   return null
 }
 
-/** 1組の出番。n = 会場の中で何組目か(1始まり、欠席は数えない) */
+/** 1組の出番 */
 export interface Slot {
   venue: ScheduleVenue
-  n: number
+  /** 会場の中で何組目か(1始まり、欠席は数えない)。公式の並びが出番順でない会場(決勝・敗者復活戦)は null */
+  n: number | null
+  /** 敗者復活戦のブロック名「A」。無ければ null */
+  block: string | null
+  /** 出番順に並べるときの会場の中の位置。出番順の会場は n、ブロックのある会場はブロックの順(中は公式の並び)。
+   *  どちらも無い(決勝)なら null = 出番順には並べられない */
+  rank: number | null
 }
 
 /** 出番の引き当て。組ごとに、その回戦で出番のある会場の一覧(日付順。1回戦は再エントリーで2つのことがある) */
@@ -62,14 +68,29 @@ export function buildSlots(venues: ScheduleVenue[], file: ScheduleRoundFile | nu
   for (const venue of venues) {
     const ids = file[venue.id]
     if (!ids) continue
+    const ordered = venue.ordered !== false
+    // ブロックは敗者復活戦の1会場(21組)だけ。ほかの会場は names が空なので探さない
+    const names = Object.keys(venue.blocks ?? {}).sort()
     ids.forEach((id, i) => {
-      const slot = { venue, n: i + 1 }
+      const b = names.findIndex((name) => venue.blocks![name].includes(id))
+      const slot: Slot = {
+        venue,
+        n: ordered ? i + 1 : null,
+        block: b < 0 ? null : names[b],
+        rank: ordered ? i + 1 : b < 0 ? null : b * 1000 + i,
+      }
       const list = index.get(id)
       if (list) list.push(slot)
       else index.set(id, [slot])
     })
   }
   return index
+}
+
+/** 出番順に並べられる組が1組でもあるか(決勝のように並びが出番順でない回戦は false) */
+export function hasSlotOrder(index: SlotIndex): boolean {
+  for (const list of index.values()) if (list.some((s) => s.rank !== null)) return true
+  return false
 }
 
 /**
@@ -84,7 +105,10 @@ export function slotFor(index: SlotIndex, id: number | null, venueId: string | n
   return list[list.length - 1]
 }
 
-/** 「11/18(水) 大阪 13組目」 */
-export function slotLabel(slot: Slot): string {
-  return `${formatDay(slot.venue)}${slot.venue.area ? ` ${slot.venue.area}` : ''} ${slot.n}組目`
+/** 「11/18(水) 大阪 13組目」、敗者復活戦は「12/20(日) 東京 Aブロック」。
+ *  何組目もブロックも分からない(決勝)なら null(全組に同じ日付が並ぶだけなのでチップを出さない) */
+export function slotLabel(slot: Slot): string | null {
+  const where = slot.n !== null ? `${slot.n}組目` : slot.block !== null ? `${slot.block}ブロック` : null
+  if (where === null) return null
+  return `${formatDay(slot.venue)}${slot.venue.area ? ` ${slot.venue.area}` : ''} ${where}`
 }

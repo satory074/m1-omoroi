@@ -2348,6 +2348,62 @@ def attach_announced_judges(schedule_head: dict, announced: dict) -> None:
         venues[0]["judges"] = list(names)
 
 
+def _load_playoff_blocks() -> dict:
+    """overrides/playoff_blocks.json(公式の会場JSONに group が入る前の敗者復活戦のブロック分け)を読む。
+    {年(文字列): {ブロック名: [{id, name}…]}}(source は除く)。"""
+    path = OVERRIDES_DIR / "playoff_blocks.json"
+    if not path.exists():
+        return {}
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        year: {
+            name: [{"id": int(m["id"]), "name": m.get("name")} for m in members]
+            for name, members in entry.items()
+            if name != "source"
+        }
+        for year, entry in raw.items()
+        if not year.startswith("_") and isinstance(entry, dict)
+    }
+
+
+def attach_playoff_blocks(
+    schedule_head: dict, round_files: dict, overrides: dict, year_files: dict[int, dict]
+) -> None:
+    """data/schedule.json の敗者復活戦の会場に、ブロック分け(blocks)を足す。
+    公式の会場JSONの group から作れていれば(public_schedule が付ける)公式を使い、overrides と違えば警告だけする。
+    公式に無ければ overrides から。会場が1つで、出場者がちょうど1つずつのブロックに入るときだけ載せる
+    (合わなければ警告して載せない。年度ページは日付と地域だけのチップになる)。"""
+    from .official_schedule import check_blocks, ordered_blocks
+
+    year = schedule_head.get("year")
+    entry = overrides.get(str(year))
+    if not entry:
+        return
+    venues = (schedule_head.get("rounds") or {}).get("playoff") or []
+    if len(venues) != 1:
+        print(f"[build] 敗者復活戦のブロック {year}: 会場が{len(venues)}つあるので載せない")
+        return
+    venue = venues[0]
+    entrants = (round_files.get("playoff") or {}).get(venue["id"]) or []
+    names = {e["id"]: e["name"] for e in (year_files.get(year) or {}).get("entries", []) if e.get("id") is not None}
+    for members in entry.values():
+        for m in members:
+            if m["name"] and m["id"] in names and names[m["id"]] != m["name"]:
+                print(f"[build] 敗者復活戦のブロック {year}: {m['id']} は年度データでは「{names[m['id']]}」(overrides は「{m['name']}」)")
+    blocks = {name: [m["id"] for m in members] for name, members in entry.items()}
+    problem = check_blocks(blocks, entrants)
+    if problem:
+        print(f"[build] 敗者復活戦のブロック {year}(overrides): {problem}。載せない")
+        return
+    blocks = ordered_blocks(blocks, entrants)
+    if "blocks" in venue:
+        if venue["blocks"] != blocks:
+            print(f"[build] 敗者復活戦のブロック {year}: 公式の group と overrides が違う。公式を使う")
+        return
+    venue["blocks"] = blocks
+    print(f"[build] 敗者復活戦のブロック {year}: overrides から " + " / ".join(f"{k} {len(x)}組" for k, x in blocks.items()))
+
+
 def upcoming_judges(announced: dict, judges_stats: dict, judges_ov: dict) -> dict | None:
     """得点表がまだ無い年の、発表済みの決勝の審査員(judges_stats.json の upcoming)。
 
@@ -3320,6 +3376,8 @@ def build():
         head, round_files = public_schedule(schedule)
         # 決勝・敗者復活戦の審査員は公式の会場JSONに無いので、発表されたら overrides から足す
         attach_announced_judges(head, _load_announced_judges())
+        # 敗者復活戦のブロック分けは、公式の会場JSONの group が空のうちは overrides から
+        attach_playoff_blocks(head, round_files, _load_playoff_blocks(), year_files)
         _write(DATA_DIR / "schedule.json", head)
         for rk, venues in round_files.items():
             _write(DATA_DIR / "schedule" / f"{rk}.json", venues)

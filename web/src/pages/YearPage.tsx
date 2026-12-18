@@ -43,6 +43,7 @@ import {
   nextVenue,
   roundDateLabel,
   roundVenues,
+  hasSlotOrder,
   slotFor,
   slotLabel,
   todayJst,
@@ -233,6 +234,7 @@ function Row({
 }) {
   const res = e.results[round] as ResultKey
   const disp = RESULT_DISPLAY[res]
+  const slotText = slot ? slotLabel(slot) : null
   return (
     <>
       <span className="yr-photo" aria-hidden="true">
@@ -246,10 +248,10 @@ function Row({
         <BestChip level={e.best} until={year} />
         {/* ワイルドカードは準々決勝→準決勝の話なので、その2つの回戦の一覧だけに出す */}
         {e.wildcard && (round === 'quarterfinal' || round === 'semifinal') && <WildcardChip />}
-        {slot && (
+        {slotText && (
           <span className="chip chip-venue">
             <span className="sr-only">出番 </span>
-            {slotLabel(slot)}
+            {slotText}
           </span>
         )}
         {focused && <span className="chip chip-focus">この組</span>}
@@ -595,6 +597,8 @@ export default function YearPage() {
   const { data: roundFile, isPending: slotsPending } = useScheduleRound(wantSlots ? round : null)
   const slots = useMemo(() => buildSlots(venues, wantSlots ? roundFile : null), [venues, roundFile, wantSlots])
   const hasSlots = slots.size > 0
+  // 出番順に並べられるか(決勝は公式の並びが出番順でないので並べない。敗者復活戦はブロックの順まで)
+  const hasOrder = useMemo(() => hasSlotOrder(slots), [slots])
   const slotsLoading = wantSlots && slotsPending
   const venueId = hasSlots && venueParam && venues.some((v) => v.id === venueParam) ? venueParam : null
   const venueOrder = useMemo(() => new Map(venues.map((v, i) => [v.id, i])), [venues])
@@ -603,7 +607,7 @@ export default function YearPage() {
   // 出番の無い回戦(過去の年など)で ?sort=order が来たら注目度順。出番の到着を待つ間はそのまま。
   // TVer のいいね数の無い年・回戦の ?sort=tver も同じ(届くまではそのまま)
   const sortKey: SortKey =
-    (sort === 'order' && !hasSlots && !slotsLoading) || (sort === 'tver' && !tver && tverLikes !== undefined)
+    (sort === 'order' && !hasOrder && !slotsLoading) || (sort === 'tver' && !tver && tverLikes !== undefined)
       ? 'hits'
       : sort
   const showTver = sortKey === 'tver' && tver !== null
@@ -671,10 +675,10 @@ export default function YearPage() {
     if (sortKey === 'kana') {
       sorted.sort(kanaCmp)
     } else if (sortKey === 'order') {
-      // 会場(日付順)→ 会場の中の出番。出番の分からない組(欠席など)は後ろに五十音順
+      // 会場(日付順)→ 会場の中の出番(敗者復活戦はブロックの順)。出番の分からない組(欠席など)は後ろに五十音順
       const posOf = (e: YearEntry) => {
         const sl = slotFor(slots, e.id, venueId)
-        return sl ? (venueOrder.get(sl.venue.id) ?? 0) * 100000 + sl.n : null
+        return sl && sl.rank !== null ? (venueOrder.get(sl.venue.id) ?? 0) * 100000 + sl.rank : null
       }
       sorted.sort((a, b) => {
         const pa = posOf(a)
@@ -923,7 +927,7 @@ export default function YearPage() {
                 <span className="sr-only">並び順</span>
                 <select value={sortKey} onChange={(e) => setSort(e.target.value as SortKey)}>
                   {SORTS.filter(
-                    (s) => (s !== 'order' || hasSlots || sortKey === 'order') && (s !== 'tver' || tver || sortKey === 'tver'),
+                    (s) => (s !== 'order' || hasOrder || sortKey === 'order') && (s !== 'tver' || tver || sortKey === 'tver'),
                   ).map((s) => (
                     <option key={s} value={s}>
                       {SORT_LABEL[s]}

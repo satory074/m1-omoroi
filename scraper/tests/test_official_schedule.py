@@ -214,3 +214,59 @@ def test_archive_reads_only_quarter_and_semi_keeps_groups_and_skips_failed_year(
     assert "groups" not in data["rounds"]["quarterfinal"][0]
     head, _ = public_schedule(data)
     assert "groups" not in head["rounds"]["semifinal"][0]
+
+
+def _work_with(playoff=None, final=None):
+    """敗者復活戦・決勝だけを持つ work。各会場は (出場者ID列, group 列 or None)。"""
+    def venue(vid, ids, groups):
+        v = {"id": vid, "date": "2026-12-20", "wd": "日", "open": None, "start": None,
+             "area": "東京", "place": None, "mc": None, "entrants": [str(c) for c in ids]}
+        if groups:
+            v["groups"] = groups
+        return v
+
+    rounds = {"semifinal": [venue("900", [1, 2, 3, 4], None)]}
+    if playoff:
+        rounds["playoff"] = [venue("901", *playoff)]
+    if final:
+        rounds["final"] = [venue("902", *final)]
+    return {"source": "m1gp-schedule-v3", "year": 2026, "rounds": rounds}
+
+
+def test_final_and_playoff_lists_are_not_performance_order_and_blocks_cover_everyone_once():
+    """決勝・敗者復活戦の公式の並びはエントリーNo.順なので「N組目」にしない(ordered: false)。
+    それ以外の回戦には付けない。ブロックは出場者がちょうど1つずつ入るときだけ載せる。"""
+    from m1scraper.build_json import attach_playoff_blocks
+
+    work = _work_with(playoff=([30, 10, 20], None), final=([5, 6], None))
+    head, files = public_schedule(work)
+    assert head["rounds"]["final"][0]["ordered"] is False
+    assert head["rounds"]["playoff"][0]["ordered"] is False
+    assert "ordered" not in head["rounds"]["semifinal"][0]
+    # 回戦ファイル(放送中の採点ページが出場者の集合として使う)の形は変えない
+    assert files["playoff"] == {"901": [30, 10, 20]}
+
+    # overrides: 全員がちょうど1つずつ → 載る(ブロックは名前順、中は公式の並び)
+    ok = {"2026": {"B": [{"id": 20, "name": None}], "A": [{"id": 10, "name": None}, {"id": 30, "name": None}]}}
+    attach_playoff_blocks(head, files, ok, {})
+    assert head["rounds"]["playoff"][0]["blocks"] == {"A": [30, 10], "B": [20]}
+
+    # 1組足りない・2つのブロックに居る・出場者でない組がいる → どれも載せない
+    for bad in (
+        {"A": [10, 30]},
+        {"A": [10, 30], "B": [20, 10]},
+        {"A": [10, 30], "B": [20, 99]},
+    ):
+        head, files = public_schedule(work)
+        ov = {"2026": {k: [{"id": c, "name": None} for c in ids] for k, ids in bad.items()}}
+        attach_playoff_blocks(head, files, ov, {})
+        assert "blocks" not in head["rounds"]["playoff"][0], bad
+
+    # 公式の group が全員に入っていれば公式を使い、overrides で上書きしない
+    head, files = public_schedule(_work_with(playoff=([30, 10, 20], ["C", "A", "C"])))
+    assert head["rounds"]["playoff"][0]["blocks"] == {"A": [10], "C": [30, 20]}
+    attach_playoff_blocks(head, files, ok, {})
+    assert head["rounds"]["playoff"][0]["blocks"] == {"A": [10], "C": [30, 20]}
+    # group が一部だけのときは公式からは作らない
+    head, _ = public_schedule(_work_with(playoff=([30, 10, 20], ["A", "", "B"])))
+    assert "blocks" not in head["rounds"]["playoff"][0]

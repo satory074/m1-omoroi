@@ -193,6 +193,10 @@ export interface ScheduleVenue {
   entrants: number
   /** 発表済みの審査員(決勝・敗者復活戦だけ。公式の会場JSONには無いので overrides/announced_judges.json から) */
   judges?: string[]
+  /** false = 公式の並びが出番順ではない会場(決勝・敗者復活戦。エントリーNo.順で載っている)。「N組目」を出さない */
+  ordered?: false
+  /** 敗者復活戦のブロック分け { A: [コンビID…], … }(ブロックの中は公式の並び=エントリーNo.順。出番順ではない) */
+  blocks?: Record<string, number[]>
 }
 
 /** data/schedule.json。M-1公式サイトの1回戦〜決勝の日程(その時のシーズンの1年分だけ)。
@@ -205,6 +209,7 @@ export interface ScheduleFile {
 }
 
 /** data/schedule/{回戦}.json。会場ID → その会場のコンビIDの列(公式の並び=出番順。欠席は含まない)。
+ *  決勝・敗者復活戦(会場の ordered が false)はエントリーNo.順で、出番順ではない。
  *  1回戦は再エントリーがあるので、同じ組が2会場に居ることがある */
 export type ScheduleRoundFile = Record<string, number[]>
 
