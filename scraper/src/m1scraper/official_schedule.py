@@ -14,6 +14,8 @@
   (公式が番号を振り直しても、別の回戦の日程を出さないため)。
 - `entrant[]` の並びは出番順(2026年 大阪3回戦で、敗退組の公式動画「1〜3組目」と全30組一致を確認)。
   work には会場ごとの並びをそのまま残し、build が出番(会場内の位置、1始まり)にする。
+  **ただし決勝・敗者復活戦(`UNORDERED_ROUNDS`)はエントリーNo.の昇順で、出番順ではない**。
+  build はその会場に `ordered: false` を付け、年度ページは「N組目」と出番順の並べ替えを出さない。
 - 開催日が2日以上前で、前回の work に出場者の載っている会場は取り直さず前回分を使う
   (終わった会場の出番は変わらない。毎日100件を取りに行かないため)。
 - 曜日は公式の `week` ではなく日付から計算する。日付が開催年と違う・実在しない会場は捨てる。
@@ -68,6 +70,16 @@ WAR_ROUNDS = {
     "決勝": "final",
 }
 ROUND_ORDER = list(MEETLIST_ROUNDS.values())
+
+# 公式の並び(entrant[])が出番順ではない回戦。どちらもエントリーNo.の昇順で載っている:
+# 2025年の公式アーカイブでは、決勝(会場796)の並びは笑神籤で決まった実際の出番と違い、
+# 敗者復活戦(795)は大会が終わった後もブロックの中がエントリーNo.順。2026年(901・902)も両方エントリーNo.順。
+# お笑いナタリー(2026-12-18)も敗者復活戦について「ネタ披露の順番は当日の放送で明かされる」。
+# build はこの回戦の会場に ordered: false を付け、年度ページは「N組目」と出番順の並べ替えを出さない
+UNORDERED_ROUNDS = ("playoff", "final")
+# ブロック分けを出す回戦(敗者復活戦の A・B・C)。公式の会場JSONの group から。
+# 空のうち(2026年は12-18の発表の時点で空)は overrides/playoff_blocks.json を build が足す
+BLOCK_ROUNDS = ("playoff",)
 
 # 年ごとに残す回戦(記録・統計で使う。1回戦は1万組を超えるので残さない)と、公式アーカイブの入口
 SEASON_ROUNDS = ("quarterfinal", "semifinal")
@@ -194,21 +206,64 @@ def round_slots(work: dict) -> dict[str, list[tuple[str, list[int]]]]:
     }
 
 
+def check_blocks(blocks: dict[str, list[int]], entrants: list[int]) -> str | None:
+    """ブロック分けが会場の出場者とちょうど合うか。合わなければ理由(合えば None)。
+    どの組もちょうど1つのブロックに入り、ブロックに居るのは出場者だけ、名前の空のブロックは無い。"""
+    if not blocks:
+        return "ブロックが無い"
+    if any(not str(name).strip() for name in blocks):
+        return "名前の空のブロックがある"
+    ids = [c for members in blocks.values() for c in members]
+    dup = sorted({c for c in ids if ids.count(c) > 1})
+    if dup:
+        return f"2つ以上のブロックに居る組 {dup[:5]}"
+    if set(ids) != set(entrants):
+        return (
+            f"出場者と合わない(ブロックだけ {sorted(set(ids) - set(entrants))[:5]}"
+            f" / ブロックに居ない {sorted(set(entrants) - set(ids))[:5]})"
+        )
+    return None
+
+
+def ordered_blocks(blocks: dict[str, list[int]], entrants: list[int]) -> dict[str, list[int]]:
+    """ブロックを名前順に、ブロックの中は会場の並び(公式の並び=エントリーNo.順)にそろえる。"""
+    pos = {c: i for i, c in enumerate(entrants)}
+    return {name: sorted(blocks[name], key=lambda c: pos[c]) for name in sorted(blocks)}
+
+
+def _official_blocks(v: dict) -> dict[str, list[int]] | None:
+    """公式の会場JSONの group から作ったブロック分け。group が全員に入っていなければ None。"""
+    ids = [int(c) for c in v.get("entrants") or []]
+    groups = v.get("groups") or []
+    if not ids or len(groups) != len(ids) or not all(groups):
+        return None
+    blocks: dict[str, list[int]] = {}
+    for c, g in zip(ids, groups):
+        blocks.setdefault(g, []).append(c)
+    return ordered_blocks(blocks, ids)
+
+
 def public_schedule(work: dict) -> tuple[dict, dict[str, dict[str, list[int]]]]:
     """work → (data/schedule.json, {回戦: data/schedule/{回戦}.json})。
     schedule.json は会場の一覧と人数だけ(年度ページがこれの到着を待つので小さく保つ)。
-    回戦ファイルは {会場ID: [コンビID…出番順、出せない組は0]}。その回戦を開いたときだけ読まれる。"""
+    回戦ファイルは {会場ID: [コンビID…出番順、出せない組は0]}。その回戦を開いたときだけ読まれる。
+    決勝・敗者復活戦(UNORDERED_ROUNDS)の会場には ordered: false(回戦ファイルの並びはエントリーNo.順)、
+    敗者復活戦は公式の group が全員に入っていれば blocks({"A": [コンビID…], …}。21組で約150バイト)も付ける。"""
     # グループは記録・統計だけが使う(年ごとのファイル)ので、年度ページが待つ schedule.json には出さない
-    rounds = {
-        rk: [
-            {
-                **{k: x for k, x in v.items() if k != "groups"},
-                "entrants": len(v["entrants"]) if isinstance(v.get("entrants"), list) else int(v.get("entrants") or 0),
-            }
-            for v in vs
-        ]
-        for rk, vs in work.get("rounds", {}).items()
-    }
+    def head_of(rk: str, v: dict) -> dict:
+        out = {
+            **{k: x for k, x in v.items() if k != "groups"},
+            "entrants": len(v["entrants"]) if isinstance(v.get("entrants"), list) else int(v.get("entrants") or 0),
+        }
+        if rk in UNORDERED_ROUNDS:
+            out["ordered"] = False
+        if rk in BLOCK_ROUNDS:
+            blocks = _official_blocks(v)
+            if blocks:
+                out["blocks"] = blocks
+        return out
+
+    rounds = {rk: [head_of(rk, v) for v in vs] for rk, vs in work.get("rounds", {}).items()}
     head = {k: work[k] for k in ("source", "url", "year", "fetchedAt") if k in work}
     files = {rk: dict(lists) for rk, lists in round_slots(work).items() if lists}
     for rk, lists in files.items():
@@ -469,6 +524,24 @@ def check_against_years(schedule: dict, year_files: dict[int, dict]) -> None:
         if only_y:
             line += f" / 日程に居ない {len(only_y)} {only_y[:5]}"
         print(line)
+    # 決勝・敗者復活戦の並びを出番順として使わない前提(UNORDERED_ROUNDS)は「公式はエントリーNo.順に載せる」こと。
+    # 崩れたら公式が出番順を入れ始めたかもしれないので、確かめて UNORDERED_ROUNDS を見直す
+    no_of = {e["id"]: e.get("no") for e in yf["entries"] if e.get("id") is not None}
+    for rk in UNORDERED_ROUNDS:
+        for v in (schedule.get("rounds") or {}).get(rk) or []:
+            ids = [int(c) for c in v.get("entrants") or []]
+            groups = v.get("groups") or [""] * len(ids)
+            runs: dict[str, list[int]] = {}
+            for c, g in zip(ids, groups):
+                runs.setdefault(g, []).append(c)
+            nos = [[no_of.get(c) for c in run] for run in runs.values()]
+            if any(n is None for run in nos for n in run):
+                continue
+            if any(run != sorted(run) for run in nos):
+                print(
+                    f"[build] 日程 {schedule['year']} {rk} 会場{v['id']}: 公式の並びがエントリーNo.順でない。"
+                    "出番順が入ったかもしれないので確かめて UNORDERED_ROUNDS を見直す"
+                )
 
 
 _NTH = re.compile(r"(\d+)\s*組目")
@@ -505,13 +578,17 @@ def check_order_against_videos(schedule: dict, official: dict) -> tuple[int, lis
 
 
 __all__ = [
+    "BLOCK_ROUNDS",
+    "UNORDERED_ROUNDS",
     "build_schedule",
     "check_against_years",
+    "check_blocks",
     "check_order_against_videos",
     "check_season",
     "fetch_schedule",
     "fetch_schedule_archive",
     "load_seasons",
+    "ordered_blocks",
     "parse_venue",
     "public_schedule",
     "round_slots",
