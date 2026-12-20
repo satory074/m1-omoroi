@@ -210,8 +210,9 @@ export default function FinalsPage() {
       )}
       {finals.pending ? (
         <p className="legend">
-          放送中に1本目の点を手で入れています。点の欄が空の組は、まだネタの前です(「あなた」の点は入れられます)。放送後に
-          Wikipedia の得点表と照らし合わせて差し替えます。
+          放送中に点を手で入れています。
+          {finals.pending.length > 0 && '点の欄が空の組は、まだネタの前です(「あなた」の点は入れられます)。'}
+          放送後に Wikipedia の得点表と照らし合わせて差し替えます。
         </p>
       ) : (
         <p className="legend">
