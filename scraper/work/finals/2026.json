@@ -184,5 +184,24 @@
     }
   ],
   "pending": [],
-  "finalRound": []
+  "finalRound": [
+    {
+      "order": 1,
+      "name": "豪快キャプテン",
+      "votes": 6,
+      "champion": true
+    },
+    {
+      "order": 2,
+      "name": "真空ジェシカ",
+      "votes": 3,
+      "champion": false
+    },
+    {
+      "order": 3,
+      "name": "ちゃんぴおんず",
+      "votes": 0,
+      "champion": false
+    }
+  ]
 }
