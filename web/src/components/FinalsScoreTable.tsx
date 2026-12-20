@@ -4,7 +4,7 @@ import { agreementPct, meanPairwise, pairAgreement } from '../lib/agreement'
 import { myScoreKey } from '../lib/myScores'
 import { competitionRanksOf } from '../lib/rank'
 import { useMyScores } from '../lib/useMyScores'
-import type { FinalsFile } from '../lib/types'
+import type { FinalsFile, FinalsScore } from '../lib/types'
 import CombiLink from './CombiLink'
 import MyScoreInput from './MyScoreInput'
 import TableRegion from './TableRegion'
@@ -70,7 +70,11 @@ function JudgeSimilarity({ similarity, index }: { similarity: Similarity; index:
 
 export default function FinalsScoreTable({ finals }: Props) {
   const judges = finals.judges
-  const rows = finals.firstRound
+  // 放送中の年は、まだ点の出ていない組(finals.pending)も点の欄が空の行として後ろに足す
+  const rows = useMemo<FinalsScore[]>(
+    () => [...finals.firstRound, ...(finals.pending ?? []).map((p) => ({ name: p.name, combiId: p.combiId }))],
+    [finals.firstRound, finals.pending],
+  )
   // 最終決戦(1本目上位2〜3組)へ進出した組。行をハイライトして進出ラインを可視化する。
   // combiId優先、null時はnameで判定(同一年内でコンビ名は一意・finalRound名⊆firstRound名)
   const finalistKeys = useMemo(() => {
@@ -321,11 +325,13 @@ export default function FinalsScoreTable({ finals }: Props) {
             const key = myScoreKey(row)
             const my = myList[i]
             const finalist = isFinalist(row)
+            // 点の出ていない組(放送中)で、あなたの点も無ければ、順位と合計は空にする
+            const blank = !scores.some((v) => typeof v === 'number') && typeof my !== 'number'
             return (
               <tr key={row.name} className={finalist ? 'is-finalist' : undefined}>
                 <th scope="row">
                   <div className="ft-rowhead">
-                  <span className="ft-rank">{rankByIndex[i]}</span>
+                  <span className="ft-rank">{blank ? '' : rankByIndex[i]}</span>
                   <span className="ft-name">
                     <CombiLink id={row.combiId}>{row.name}</CombiLink>
                     <span className="ft-tags">
@@ -364,7 +370,7 @@ export default function FinalsScoreTable({ finals }: Props) {
                   />
                   {typeof my === 'number' && <span className="ft-rank-in">({rankInMy[i]})</span>}
                 </td>
-                <td className="ft-total">{totals[i]}</td>
+                <td className="ft-total">{blank ? '' : totals[i]}</td>
               </tr>
             )
           })}

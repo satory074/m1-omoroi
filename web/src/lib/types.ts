@@ -479,6 +479,11 @@ export interface FinalsFile {
   year: number
   judges: string[]
   firstRound: FinalsScore[]
+  /**
+   * 放送中に1本目の点を手で入れている年だけ: まだ点の出ていない組。得点表に点の欄が空の行として出し、
+   * 「あなた」の点を入れられるようにする(保存済みの点も、表に無い組として捨てられない)。放送後の取り込みで消える
+   */
+  pending?: { name: string; combiId: number | null }[]
   finalRound?: {
     /** 最終決戦の出番順 */
     order?: number | null
