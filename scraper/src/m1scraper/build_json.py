@@ -1305,6 +1305,60 @@ def merge_final_votes(all_finals: list[dict], votes_by_year: dict) -> list[str]:
     return problems
 
 
+def apply_season_results(records: list[dict], overrides: dict) -> dict:
+    """公式コンビDBがまだ「出場予定」の結果を overrides/season_results.json で先に埋める。
+
+    決勝・敗者復活戦の結果は放送の夜に決まるが、公式DBの更新は数日遅れることがある。その間だけ使う橋渡し。
+    埋めるのは、その年の履歴がある組の、結果が無いか「出場予定」(scheduled)の回戦だけ。公式に結果があれば
+    公式を使い(同じなら「追いついた」、違えば警告)、こちらでは上書きしない。履歴の無い組は警告して飛ばす。
+    戻り値は年 → {filled, caught_up, conflicts, missing} の件数(テスト・ログ用)。
+    """
+    by_id = {r["id"]: r for r in records}
+    report: dict = {}
+    for year_str, rounds in overrides.items():
+        if not year_str.isdigit():
+            continue
+        counts = {"filled": 0, "caught_up": 0, "conflicts": [], "missing": []}
+        for round_key, by_result in rounds.items():
+            if round_key.startswith("_"):
+                continue
+            if round_key not in ROUND_KEYS:
+                raise SystemExit(f"season_results.json: {year_str} の回戦名が不正: {round_key}")
+            for result, ids in by_result.items():
+                for cid in ids:
+                    entry = by_id.get(cid, {}).get("history", {}).get(year_str)
+                    if entry is None:
+                        counts["missing"].append(cid)
+                        continue
+                    results = entry.setdefault("results", {})
+                    now = results.get(round_key)
+                    if now is None or now == "scheduled":
+                        results[round_key] = result
+                        counts["filled"] += 1
+                    elif now == result:
+                        counts["caught_up"] += 1
+                    else:
+                        counts["conflicts"].append(f"{cid} {round_key}: 公式 {now} / 先回り {result}")
+        report[year_str] = counts
+        print(
+            f"[build] 先回りの結果 {year_str}: 埋めた {counts['filled']} / 公式が追いついた {counts['caught_up']}"
+            + (" (この年は season_results.json から消してよい)" if counts["filled"] == 0 and not counts["conflicts"] else "")
+        )
+        for c in counts["conflicts"]:
+            print(f"[build] 先回りの結果の警告: {year_str}: 公式と食い違うので公式を使う {c}")
+        if counts["missing"]:
+            print(f"[build] 先回りの結果の警告: {year_str}: その年の履歴が無い組 {counts['missing']}")
+    return report
+
+
+def _load_season_results() -> dict:
+    """overrides/season_results.json(年 → 回戦 → 結果 → [コンビID])を読む。"""
+    path = OVERRIDES_DIR / "season_results.json"
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def _load_wildcards() -> dict:
     """overrides/wildcard.json(年 → ワイルドカード勝者 {id, name, source})を読む。"""
     path = OVERRIDES_DIR / "wildcard.json"
@@ -3195,6 +3249,8 @@ def _make_linker(records: list[dict]):
 def build():
     records = _load_combi_records()
     print(f"[build] コンビ {len(records)}件")
+    # 放送の夜〜公式DBの更新までの間だけ、決勝・敗者復活戦の結果を先に埋める(公式の結果があれば公式を使う)
+    apply_season_results(records, _load_season_results())
 
     # 2001〜2010の著名コンビ(公式DB未収録)を合成レコードとして投入。
     # _make_linker より前に追加することで、アーカイブ参加が名前で紐付き、
