@@ -1,7 +1,7 @@
 {
  "source": "youtube-official-v1",
  "channelId": "UCCTMMUDmBo6PXc7GmVHPrkw",
- "fetchedAt": "2026-12-30",
+ "fetchedAt": "2026-12-31",
  "playlists": [
   {
    "id": "PLH3QuRbSzebE",
@@ -12602,23 +12602,23 @@
      ]
     },
     {
-     "id": "h6nS71bO62M",
-     "year": 2022,
-     "round": "second",
-     "names": [
-      {
-       "name": "M-1グランプリ2022「べじぽた」直撃!インタビュー",
-       "label": null
-      }
-     ]
-    },
-    {
      "id": "8WCb3o-DFq4",
      "year": 2022,
      "round": "second",
      "names": [
       {
        "name": "M-1グランプリ2022「ウエストランド」直撃!インタビュー",
+       "label": null
+      }
+     ]
+    },
+    {
+     "id": "h6nS71bO62M",
+     "year": 2022,
+     "round": "second",
+     "names": [
+      {
+       "name": "M-1グランプリ2022「べじぽた」直撃!インタビュー",
        "label": null
       }
      ]
@@ -12734,12 +12734,12 @@
      ]
     },
     {
-     "id": "ubL-achnL8s",
+     "id": "Kx3T7Z-2xhY",
      "year": 2022,
      "round": "second",
      "names": [
       {
-       "name": "M-1グランプリ2022「黒帯」直撃!インタビュー",
+       "name": "M-1グランプリ2022「アキナ」直撃!インタビュー",
        "label": null
       }
      ]
@@ -12756,12 +12756,12 @@
      ]
     },
     {
-     "id": "Kx3T7Z-2xhY",
+     "id": "ubL-achnL8s",
      "year": 2022,
      "round": "second",
      "names": [
       {
-       "name": "M-1グランプリ2022「アキナ」直撃!インタビュー",
+       "name": "M-1グランプリ2022「黒帯」直撃!インタビュー",
        "label": null
       }
      ]
@@ -13295,23 +13295,23 @@
      ]
     },
     {
-     "id": "5lgUrs5ui_E",
-     "year": 2022,
-     "round": "second",
-     "names": [
-      {
-       "name": "M-1グランプリ2022「マイアミバスケットボールクラブ」直撃!インタビュー",
-       "label": null
-      }
-     ]
-    },
-    {
      "id": "AOcDXbAzcR0",
      "year": 2022,
      "round": "second",
      "names": [
       {
        "name": "M-1グランプリ2022「土佐兄弟」直撃!インタビュー",
+       "label": null
+      }
+     ]
+    },
+    {
+     "id": "5lgUrs5ui_E",
+     "year": 2022,
+     "round": "second",
+     "names": [
+      {
+       "name": "M-1グランプリ2022「マイアミバスケットボールクラブ」直撃!インタビュー",
        "label": null
       }
      ]
